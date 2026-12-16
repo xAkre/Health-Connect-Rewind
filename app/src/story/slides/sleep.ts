@@ -1876,7 +1876,7 @@ function drawBandImage(canvas: SkCanvas, s: Scene, spot: number) {
 		width: 2 * BAND,
 		height: 2 * BAND,
 	};
-	const put = (img: SkImage | null, paint: SkPaint | undefined) => {
+	const put = (img: SkImage | null, paint: SkPaint | null) => {
 		if (!img) {
 			return;
 		}
@@ -1892,13 +1892,13 @@ function drawBandImage(canvas: SkCanvas, s: Scene, spot: number) {
 	};
 
 	if (spot <= 0.001) {
-		put(s.dry, undefined);
+		put(s.dry, null);
 
 		return;
 	}
 
 	if (spot >= 0.999) {
-		put(s.dim, undefined);
+		put(s.dim, null);
 
 		return;
 	}
