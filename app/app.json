@@ -17,7 +17,17 @@
 				"monochromeImage": "./assets/android-icon-monochrome.png"
 			},
 			"predictiveBackGestureEnabled": false,
-			"package": "app.rewind"
+			"package": "app.rewind",
+			"permissions": [
+				"android.permission.health.READ_STEPS",
+				"android.permission.health.READ_DISTANCE",
+				"android.permission.health.READ_SLEEP",
+				"android.permission.health.READ_RESTING_HEART_RATE",
+				"android.permission.health.READ_HYDRATION",
+				"android.permission.health.READ_EXERCISE",
+				"android.permission.health.READ_TOTAL_CALORIES_BURNED",
+				"android.permission.health.READ_HEALTH_DATA_HISTORY"
+			]
 		},
 		"web": {
 			"favicon": "./assets/favicon.png"
@@ -33,7 +43,19 @@
 					"image": "./assets/splash-icon.png",
 					"imageWidth": 96
 				}
-			]
+			],
+			"react-native-health-connect",
+			[
+				"expo-build-properties",
+				{
+					"android": {
+						"compileSdkVersion": 36,
+						"targetSdkVersion": 36,
+						"minSdkVersion": 26
+					}
+				}
+			],
+			"expo-sharing"
 		],
 		"scheme": "rewind",
 		"experiments": {
