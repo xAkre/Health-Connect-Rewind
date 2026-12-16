@@ -58,6 +58,12 @@
 		"scheme": "rewind",
 		"experiments": {
 			"typedRoutes": true
-		}
+		},
+		"extra": {
+			"eas": {
+				"projectId": "fe635885-ace8-4704-b9ba-4518180adf7e"
+			}
+		},
+		"owner": "xakre"
 	}
 }
