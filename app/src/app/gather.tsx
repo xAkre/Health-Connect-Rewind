@@ -1,0 +1,164 @@
+import { router } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { Brand } from "@/components/Brand";
+import { ChapterRow } from "@/components/ChapterRow";
+import { InkButton } from "@/components/InkButton";
+import { Message } from "@/components/Message";
+import { Paper } from "@/components/Paper";
+import { rewindYear } from "@/data/year";
+import { chapters } from "@/health/chapters";
+import { health } from "@/health/client";
+import type { Presence, Scan } from "@/health/types";
+import { useOnForeground } from "@/hooks/useOnForeground";
+import { muted } from "@/theme/ink";
+import { rise } from "@/theme/motion";
+import { type } from "@/theme/type";
+
+const labels: Record<Presence, string> = {
+	found: "found",
+	empty: "nothing logged",
+	blocked: "not shared",
+};
+
+export default function Gather() {
+	const year = rewindYear();
+	const [scan, setScan] = useState<Scan | null>(null);
+	const [history, setHistory] = useState(true);
+
+	const look = useCallback(async () => {
+		const [result, access] = await Promise.all([
+			health.scan(year),
+			health.currentAccess(),
+		]);
+
+		setScan(result);
+		setHistory(access.history);
+	}, [year]);
+
+	useEffect(() => {
+		look();
+	}, [look]);
+
+	useOnForeground(look);
+
+	const found = scan
+		? chapters.filter((chapter) => scan[chapter.id] === "found").length
+		: 0;
+
+	if (scan && found === 0) {
+		return (
+			<Paper>
+				<Brand year={year} />
+				<Message
+					kicker={`Nothing found in ${year}`}
+					title="Nothing to"
+					accent="play back yet."
+					body="Health Connect has nothing from this year that Rewind can read. Check which apps write to it, or what you’ve shared."
+				>
+					<InkButton
+						label="Open Health Connect"
+						onPress={health.openSettings}
+					/>
+					<InkButton
+						label="Check again"
+						variant="line"
+						onPress={look}
+					/>
+				</Message>
+			</Paper>
+		);
+	}
+
+	return (
+		<Paper>
+			<Brand year={year} />
+			<ScrollView
+				style={styles.scroll}
+				contentContainerStyle={styles.content}
+				showsVerticalScrollIndicator={false}
+			>
+				<Animated.Text entering={rise(100)} style={type.kicker}>
+					Putting your year together
+				</Animated.Text>
+				<Animated.Text
+					entering={rise(220)}
+					style={[type.headline, styles.headline]}
+				>
+					Your {year},{"\n"}
+					<Text style={type.headlineItalic}>chapter by chapter.</Text>
+				</Animated.Text>
+				<View style={styles.list}>
+					{chapters.map((chapter, index) => {
+						const presence = scan?.[chapter.id];
+
+						return (
+							<ChapterRow
+								key={`${chapter.id}-${presence ?? "looking"}`}
+								name={chapter.name}
+								color={chapter.ink}
+								detail={presence ? labels[presence] : "looking"}
+								detailColor={
+									presence === "found" ? chapter.ink : muted
+								}
+								dim={
+									presence !== undefined &&
+									presence !== "found"
+								}
+								delay={
+									presence ? index * 120 : 360 + index * 70
+								}
+							/>
+						);
+					})}
+				</View>
+				{scan && !history ? (
+					<Animated.View entering={rise(900)} style={styles.history}>
+						<Text style={type.note}>
+							Rewind can only see your last 30 days. Allow your
+							full history in Health Connect to see the whole
+							year.
+						</Text>
+						<InkButton
+							label="Allow full history"
+							variant="line"
+							onPress={health.openSettings}
+						/>
+					</Animated.View>
+				) : null}
+			</ScrollView>
+			<Animated.View entering={rise(1000)} style={styles.foot}>
+				<InkButton
+					label={`Play your ${year}`}
+					busy={!scan}
+					onPress={() => router.push("/story")}
+				/>
+			</Animated.View>
+		</Paper>
+	);
+}
+
+const styles = StyleSheet.create({
+	scroll: {
+		flex: 1,
+	},
+	content: {
+		paddingTop: 36,
+		paddingBottom: 24,
+	},
+	headline: {
+		marginTop: 14,
+	},
+	list: {
+		marginTop: 28,
+	},
+	history: {
+		marginTop: 24,
+		gap: 14,
+	},
+	foot: {
+		paddingTop: 12,
+		paddingBottom: 28,
+	},
+});
