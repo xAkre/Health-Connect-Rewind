@@ -27,9 +27,9 @@ export const chapters = [
 	{
 		id: "heart",
 		name: "Heart",
-		reads: "resting heart rate",
+		reads: "heart rate",
 		ink: ink.oxblood,
-		records: ["RestingHeartRate"],
+		records: ["HeartRate", "RestingHeartRate"],
 	},
 	{
 		id: "water",
