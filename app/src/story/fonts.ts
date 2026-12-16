@@ -29,11 +29,29 @@ export const family = {
 	hand: "Caveat",
 };
 
+export const fixed = {
+	display: "Fraunces Static",
+	text: "Newsreader Static",
+};
+
+export const axes = {
+	display: { min: 9, max: 144 },
+	text: { min: 6, max: 72 },
+};
+
 export type Face = keyof typeof family;
 
 export function useStoryFonts() {
 	return useFonts({
 		[family.display]: [
+			require("../../assets/fonts/Fraunces.ttf"),
+			require("../../assets/fonts/Fraunces-Italic.ttf"),
+		],
+		[family.text]: [
+			require("../../assets/fonts/Newsreader.ttf"),
+			require("../../assets/fonts/Newsreader-Italic.ttf"),
+		],
+		[fixed.display]: [
 			Fraunces_300Light,
 			Fraunces_400Regular,
 			Fraunces_400Regular_Italic,
@@ -44,7 +62,7 @@ export function useStoryFonts() {
 			Fraunces_700Bold,
 			Fraunces_700Bold_Italic,
 		],
-		[family.text]: [
+		[fixed.text]: [
 			Newsreader_400Regular,
 			Newsreader_400Regular_Italic,
 			Newsreader_500Medium,

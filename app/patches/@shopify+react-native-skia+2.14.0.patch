@@ -1,0 +1,34 @@
+diff --git a/node_modules/@shopify/react-native-skia/cpp/api/JsiSkTextStyle.h b/node_modules/@shopify/react-native-skia/cpp/api/JsiSkTextStyle.h
+index 2dc712b..2b9a31e 100644
+--- a/node_modules/@shopify/react-native-skia/cpp/api/JsiSkTextStyle.h
++++ b/node_modules/@shopify/react-native-skia/cpp/api/JsiSkTextStyle.h
+@@ -157,6 +157,29 @@ public:
+       auto propValue = object.getProperty(runtime, "wordSpacing");
+       retVal.setWordSpacing(propValue.asNumber());
+     }
++    if (hasValue(runtime, object, "fontVariations")) {
++      auto propValue = object.getProperty(runtime, "fontVariations")
++                           .asObject(runtime)
++                           .asArray(runtime);
++      auto size = propValue.size(runtime);
++      std::vector<SkFontArguments::VariationPosition::Coordinate> coords;
++      coords.reserve(size);
++      for (size_t i = 0; i < size; ++i) {
++        auto element = propValue.getValueAtIndex(runtime, i).asObject(runtime);
++        auto axis = element.getProperty(runtime, "axis")
++                        .asString(runtime)
++                        .utf8(runtime);
++        auto value = element.getProperty(runtime, "value").asNumber();
++        if (axis.size() == 4) {
++          coords.push_back({SkSetFourByteTag(axis[0], axis[1], axis[2], axis[3]),
++                            static_cast<float>(value)});
++        }
++      }
++      SkFontArguments args;
++      args.setVariationDesignPosition(
++          {coords.data(), static_cast<int>(coords.size())});
++      retVal.setFontArguments(args);
++    }
+     if (hasValue(runtime, object, "locale")) {
+       auto propValue = object.getProperty(runtime, "locale");
+       retVal.setLocale(SkString(propValue.asString(runtime).utf8(runtime)));
