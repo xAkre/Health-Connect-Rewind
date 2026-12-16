@@ -848,21 +848,7 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		bounds: { x: 0, y: artRect.y, width: page.w, height: artRect.h },
 	};
 
-	const daysPath = Skia.PathBuilder.Make();
-
-	for (let j = 0; j < n; j++) {
-		const i = x0 + j;
-
-		if (i === m.peak || !(m.heights[i] > 0)) {
-			continue;
-		}
-
-		const x = (j + 0.5) * pitch;
-
-		daysPath.moveTo(x, BASE).lineTo(x, BASE - m.heights[i]);
-	}
-
-	const heat = lineStroke(fg, m.sw, StrokeCap.Round);
+	const heat = fill(fg);
 
 	heat.setShader(
 		Skia.Shader.MakeLinearGradient(
@@ -972,7 +958,6 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		months: monthCells,
 		monthFont,
 		monthBase,
-		days: daysPath.detach(),
 		iso: {
 			xs: iso.xs,
 			fin: iso.fin,
@@ -1569,6 +1554,29 @@ function drawHead(canvas: SkCanvas, t: number, s: Scene, v: View) {
 	}
 }
 
+function bar(
+	canvas: SkCanvas,
+	x: number,
+	top: number,
+	w: number,
+	paint: SkPaint,
+) {
+	"worklet";
+
+	const r = w / 2;
+	const y0 = Math.min(top, BASE);
+	const h = Math.abs(BASE - top);
+
+	canvas.drawRRect(
+		{
+			rect: { x: x - r, y: y0 - r, width: w, height: h + w },
+			rx: r,
+			ry: r,
+		},
+		paint,
+	);
+}
+
 function drawTrace(canvas: SkCanvas, t: number, s: Scene, v: View) {
 	"worklet";
 
@@ -1579,65 +1587,51 @@ function drawTrace(canvas: SkCanvas, t: number, s: Scene, v: View) {
 	canvas.translate(OX, OY);
 
 	const heat = paint.heat;
+	const w = lerp(s.sw, Math.max(2, s.sw), v.z);
 
-	heat.setStrokeWidth(lerp(s.sw, Math.max(2, s.sw), v.z));
 	heat.setAlphaf(lerp(lerp(1, 0.4, v.zin), 0.62, v.zout));
 
 	if (v.head > 0) {
 		const full = Math.floor(v.head - s.lag);
+		const all = v.sc > 1.0001 || full >= s.n - 1;
+		const last = all ? s.n - 1 : full;
 
-		if (v.sc > 1.0001) {
-			const m = Skia.Matrix()
-				.translate(P, 0)
-				.scale(v.sc, 1)
-				.translate(-P, 0);
+		for (let j = 0; j <= last; j++) {
+			const i = s.x0 + j;
 
-			canvas.drawPath(
-				Skia.PathBuilder.MakeFromPath(s.days).transform(m).detach(),
+			if (i === s.peak || !(s.heights[i] > 0)) {
+				continue;
+			}
+
+			bar(
+				canvas,
+				P + ((j + 0.5) * s.pitch - P) * v.sc,
+				BASE - s.heights[i],
+				w,
 				heat,
 			);
-		} else if (full >= s.n - 1) {
-			canvas.drawPath(s.days, heat);
-		} else {
-			if (full >= 0) {
-				canvas.save();
-				canvas.clipRect(
-					{
-						x: -10,
-						y: 0,
-						width: 10 + (full + 1) * s.pitch,
-						height: BASE + 10,
-					},
-					ClipOp.Intersect,
-					false,
-				);
-				canvas.drawPath(s.days, heat);
-				canvas.restore();
+		}
+
+		for (let j = Math.max(0, full + 1); !all && j < s.n; j++) {
+			const p = clamp((v.head - j) / s.lag);
+
+			if (p <= 0) {
+				break;
 			}
 
-			for (let j = Math.max(0, full + 1); j < s.n; j++) {
-				const p = clamp((v.head - j) / s.lag);
+			const i = s.x0 + j;
 
-				if (p <= 0) {
-					break;
-				}
-
-				const i = s.x0 + j;
-
-				if (i === s.peak || !(s.heights[i] > 0)) {
-					continue;
-				}
-
-				const x = (j + 0.5) * s.pitch;
-
-				canvas.drawLine(
-					x,
-					BASE,
-					x,
-					BASE - s.heights[i] * outBack(p),
-					heat,
-				);
+			if (i === s.peak || !(s.heights[i] > 0)) {
+				continue;
 			}
+
+			bar(
+				canvas,
+				(j + 0.5) * s.pitch,
+				BASE - s.heights[i] * outBack(p),
+				w,
+				heat,
+			);
 		}
 	}
 
