@@ -89,7 +89,7 @@ export default function Gather() {
 					style={[type.headline, styles.headline]}
 				>
 					Your {year},{"\n"}
-					<Text style={type.headlineItalic}>chapter by chapter.</Text>
+					<Text style={type.headlineItalic}>in chapters.</Text>
 				</Animated.Text>
 				<View style={styles.list}>
 					{chapters.map((chapter, index) => {
