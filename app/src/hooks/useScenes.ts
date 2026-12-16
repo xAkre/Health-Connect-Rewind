@@ -1,10 +1,8 @@
 import type { SkTypefaceFontProvider } from "@shopify/react-native-skia";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Built, buildSlide } from "@/story/frame";
 import type { Slide } from "@/story/slide";
 import type { Year } from "@/story/year";
-
-const PREFETCH_DELAY = 900;
 
 export function useScenes(
 	list: Slide[],
@@ -12,7 +10,10 @@ export function useScenes(
 	fonts: SkTypefaceFontProvider | null,
 	density: number,
 	index: number,
+	prefetchAfter: number,
 ) {
+	const [, setReady] = useState(0);
+
 	const store = useMemo(() => {
 		const scenes = new Map<number, Built>();
 
@@ -33,6 +34,9 @@ export function useScenes(
 
 				return built;
 			},
+			peek(n: number) {
+				return scenes.get(n) ?? null;
+			},
 			keep(n: number) {
 				for (const k of [...scenes.keys()]) {
 					if (k < n - 1 || k > n + 1) {
@@ -44,14 +48,22 @@ export function useScenes(
 	}, [list, data, fonts, density]);
 
 	const current = store.get(index);
+	const next = store.peek(index + 1);
 
 	useEffect(() => {
 		store.keep(index);
 
-		const timer = setTimeout(() => store.get(index + 1), PREFETCH_DELAY);
+		const timer = setTimeout(() => {
+			if (store.peek(index + 1) || !store.get(index + 1)) {
+				return;
+			}
+
+			setReady((n) => n + 1);
+		}, prefetchAfter * 1000);
 
 		return () => clearTimeout(timer);
-	}, [store, index]);
+	}, [store, index, prefetchAfter]);
 
-	return current;
+	return { current, next };
 }
+

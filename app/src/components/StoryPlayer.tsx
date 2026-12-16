@@ -4,6 +4,7 @@ import {
 	createPicture,
 	Picture,
 	Skia,
+	type SkSurface,
 	useImage,
 } from "@shopify/react-native-skia";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,11 +24,12 @@ import {
 import { scheduleOnRN } from "react-native-worklets";
 import { useScenes } from "@/hooks/useScenes";
 import { useStoryFonts } from "@/story/fonts";
-import { drawPage, fit, grainPaint } from "@/story/frame";
+import { type Built, drawPage, fit, grainPaint } from "@/story/frame";
 import { clamp } from "@/story/motion";
 import { fill } from "@/story/paint";
-import { durationOf, page } from "@/story/slide";
+import { durationOf, page, type Slide } from "@/story/slide";
 import { slides } from "@/story/slides";
+import { WARM, warmAt, warmFrame, warmSurface } from "@/story/warm";
 import type { Year } from "@/story/year";
 import { paper } from "@/theme/ink";
 
@@ -66,7 +68,14 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const veil = useSharedValue(0);
 	const target = useSharedValue(0);
 
-	const built = useScenes(list, data, fonts, density, index);
+	const { current: built, next: upcoming } = useScenes(
+		list,
+		data,
+		fonts,
+		density,
+		index,
+		Math.max(1, durationOf(list[index], data) - WARM.lead - 1.5),
+	);
 	const inks = useMemo(() => list.map((s) => fill(s.ink)), [list]);
 
 	const grain = useMemo(
@@ -145,10 +154,82 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 
 	const next = useCallback(() => go(current.current + 1), [go]);
 
+	const slide = list[index];
+	const draw = slide?.draw;
+	const count = list.length;
+	const following = list[index + 1];
+	const followingDraw = following?.draw;
+	const followingDur = following ? durationOf(following, data) : 0;
+	const ratio = PixelRatio.get();
+	const first = useRef(index).current;
+	const warmed = useSharedValue(-1);
+	const warmTarget = useSharedValue(-1);
+	const warmStep = useSharedValue(0);
+	const warmTo = useSharedValue<SkSurface | null>(null);
+
 	useFrameCallback((info) => {
 		"worklet";
 
 		if (frozen || paused.value) {
+			return;
+		}
+
+		const warm = (
+			n: number,
+			scene: Built,
+			fn: Slide["draw"],
+			dur: number,
+		) => {
+			if (warmed.value >= n) {
+				return true;
+			}
+
+			if (warmTarget.value !== n) {
+				warmTarget.value = n;
+				warmStep.value = 0;
+			}
+
+			const t = warmAt(warmStep.value);
+
+			if (t > dur) {
+				warmed.value = n;
+				warmTo.value = null;
+
+				return true;
+			}
+
+			if (!warmTo.value) {
+				warmTo.value = warmSurface(frame, ratio);
+			}
+
+			const surface = warmTo.value;
+
+			if (surface) {
+				const at = Math.min(t, dur);
+
+				warmFrame(
+					surface,
+					ratio,
+					scene,
+					fn,
+					at,
+					frame,
+					count,
+					n,
+					clamp(at / dur),
+				);
+			}
+
+			warmStep.value += 1;
+
+			return false;
+		};
+
+		if (!built || !draw) {
+			return;
+		}
+
+		if (index === first && !warm(index, built, draw, duration.value)) {
 			return;
 		}
 
@@ -160,11 +241,15 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 			advancing.value = true;
 			scheduleOnRN(next);
 		}
-	});
 
-	const slide = list[index];
-	const draw = slide?.draw;
-	const count = list.length;
+		if (
+			upcoming &&
+			followingDraw &&
+			time.value >= duration.value - WARM.lead
+		) {
+			warm(index + 1, upcoming, followingDraw, followingDur);
+		}
+	});
 
 	const picture = useDerivedValue(() => {
 		return createPicture((canvas) => {
