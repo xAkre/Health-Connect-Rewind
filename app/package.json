@@ -44,6 +44,8 @@
 		"check": "biome check --write && node scripts/format-lock.mjs",
 		"typecheck": "tsc --noEmit",
 		"render": "node --no-warnings --import ./scripts/render/register.mjs scripts/render/render.mjs",
+		"sweep": "node --no-warnings --import ./scripts/render/register.mjs scripts/render/sweep.mjs",
+		"worklets": "node scripts/check-worklets.mjs",
 		"postinstall": "patch-package"
 	},
 	"private": true

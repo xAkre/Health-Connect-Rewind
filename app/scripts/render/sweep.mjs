@@ -1,0 +1,103 @@
+import { parseArgs } from "node:util";
+import { loadFonts } from "./fonts.mjs";
+import { initSkia } from "./skia.mjs";
+
+const usage = `usage: npm run sweep -- [<slide>...] [--step <seconds>]
+
+Builds every slide for the sample year and every input case, then draws it
+every <step> seconds (default 0.25) from start to end, as the phone would.
+Reports anything that throws, including paints the phone's Skia rejects.`;
+
+const { values, positionals } = parseArgs({
+	allowPositionals: true,
+	options: {
+		step: { type: "string", default: "0.25" },
+		help: { type: "boolean", short: "h" },
+	},
+});
+
+if (values.help) {
+	console.log(usage);
+	process.exit(0);
+}
+
+const Skia = await initSkia();
+const { applyCase, casesFor } = await import("../../src/story/cases/index.ts");
+const { buildSlide, drawPage, fit } = await import("../../src/story/frame.ts");
+const { clamp } = await import("../../src/story/motion.ts");
+const { durationOf } = await import("../../src/story/slide.ts");
+const { slides } = await import("../../src/story/slides/index.ts");
+const { sampleYear } = await import("../../src/story/sample.ts");
+
+const step = Number(values.step);
+const frame = fit(195, 422);
+const fonts = loadFonts(Skia);
+const surface = Skia.Surface.Make(frame.width, frame.height);
+const canvas = surface.getCanvas();
+const chosen = positionals.length
+	? slides.filter((s) => positionals.includes(s.id))
+	: slides;
+const failures = [];
+let frames = 0;
+
+for (const slide of chosen) {
+	const keys = [
+		undefined,
+		...casesFor(slide.id),
+		...(slide.id === "intro" ? [] : casesFor("intro")),
+	];
+
+	for (const key of keys) {
+		const data = applyCase(sampleYear(), key);
+		const label = `${slide.id} ${key ?? "sample"}`;
+
+		if (slide.skip?.(data)) {
+			continue;
+		}
+
+		let built;
+
+		try {
+			built = buildSlide(slide, data, fonts, frame.scale);
+		} catch (error) {
+			failures.push(`${label} build: ${error.message}`);
+			continue;
+		}
+
+		const dur = durationOf(slide, data);
+		const seen = new Set();
+
+		for (let t = 0; t < dur + step; t += step) {
+			const at = Math.min(t, dur);
+
+			try {
+				drawPage(
+					canvas,
+					built,
+					slide.draw,
+					at,
+					frame,
+					null,
+					11,
+					1,
+					clamp(at / dur),
+				);
+				frames++;
+			} catch (error) {
+				if (!seen.has(error.message)) {
+					seen.add(error.message);
+					failures.push(
+						`${label} at ${at.toFixed(2)}s: ${error.message}`,
+					);
+				}
+			}
+		}
+	}
+}
+
+console.log(`Drew ${frames} frames of ${chosen.length} slides.`);
+
+if (failures.length) {
+	console.log(failures.join("\n"));
+	process.exit(1);
+}

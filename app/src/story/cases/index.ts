@@ -44,3 +44,7 @@ export function applyCase(data: Year, param?: string) {
 
 	return data;
 }
+
+export function casesFor(id: string) {
+	return (cases[id] ?? []).map((c) => `${id}.${c.key}`);
+}
