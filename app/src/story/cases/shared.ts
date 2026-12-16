@@ -1,22 +1,9 @@
+import { dayLabel, hm, monthOf, sum } from "@/data/figures";
 import type { Year } from "../year";
 
-export const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
+export { hm, monthOf, sum };
 
-export function monthOf(d: Year, i: number) {
-	let m = d.months.length - 1;
-
-	while (m > 0 && i < d.monthStart[m]) {
-		m--;
-	}
-
-	return m;
-}
-
-export function label(d: Year, i: number) {
-	const m = monthOf(d, i);
-
-	return `${i - d.monthStart[m] + 1} ${d.months[m].slice(0, 3)}`;
-}
+export const label = dayLabel;
 
 export function indexOf(d: Year, date: string) {
 	const [day, mon] = date.split(" ");
@@ -26,12 +13,6 @@ export function indexOf(d: Year, date: string) {
 		Number(day) -
 		1
 	);
-}
-
-export function hm(hours: number) {
-	const total = Math.round(hours * 60);
-
-	return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
 }
 
 export function topPercentFor(avg: number) {

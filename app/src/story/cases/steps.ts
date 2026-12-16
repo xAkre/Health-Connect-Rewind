@@ -1,47 +1,12 @@
+import { landmark, topPercent } from "@/data/figures";
 import { seeded } from "../random";
 import type { Year } from "../year";
 import { label, sum } from "./shared";
 import type { Case } from "./types";
 
-const landmarks: [string, number][] = [
-	["London to Oxford", 84],
-	["London to Birmingham", 163],
-	["London to Manchester", 262],
-	["London to Paris", 344],
-	["London to Edinburgh", 534],
-	["London to Zurich", 777],
-	["London to Berlin", 932],
-	["London to Vienna", 1237],
-	["London to Rome", 1434],
-	["London to Lisbon", 1585],
-	["London to Athens", 2390],
-	["London to Moscow", 2500],
-	["London to Cairo", 3510],
-	["Lisbon to Moscow", 3910],
-	["London to Dubai", 5470],
-	["London to Delhi", 6710],
-	["London to Beijing", 8140],
-	["London to Tokyo", 9560],
-];
-
 const season = [
 	0.8, 0.83, 1.0, 1.09, 1.14, 1.61, 1.28, 1.2, 1.02, 0.88, 0.74, 0.77,
 ];
-
-function topPercent(avg: number) {
-	const x = (avg * 3) / 4961;
-	const p = 100 * Math.exp(-x) * (1 + x + (x * x) / 2);
-
-	return p >= 1
-		? Math.ceil(p - 1e-9)
-		: Math.max(0.01, Math.ceil(p * 100 - 1e-9) / 100);
-}
-
-function landmark(km: number) {
-	return landmarks.reduce((a, b) =>
-		Math.abs(Math.log(b[1] / km)) < Math.abs(Math.log(a[1] / km)) ? b : a,
-	)[0];
-}
 
 type Person = {
 	avg: number;

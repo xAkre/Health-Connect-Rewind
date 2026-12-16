@@ -1,3 +1,4 @@
+import { clock, sleeperType } from "@/data/figures";
 import { seeded } from "../random";
 import type { Year } from "../year";
 import { hm, label, sum } from "./shared";
@@ -25,24 +26,6 @@ const toHours = (s: string) => {
 
 	return h + m / 60;
 };
-
-function clock(h: number) {
-	const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
-
-	return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
-function typeOf(bed: number, wake: number) {
-	let w = wake;
-
-	while (w <= bed) {
-		w += 24;
-	}
-
-	const mid = ((bed + w) / 2) % 24;
-
-	return mid < 2.5 ? "Early Bird" : mid < 4 ? "Happy Medium" : "Night Owl";
-}
 
 const isType = (trait: string) =>
 	TYPES.some((k) => trait.toLowerCase().includes(k));
@@ -73,7 +56,7 @@ function sleeper(d: Year, p: Sleeper) {
 	const iS = nightly.indexOf(Math.min(...vals));
 	const hours = Math.round(total);
 	const wake = clock(toHours(bed) + Math.round(mean * 60) / 60);
-	const type = typeOf(toHours(bed), toHours(wake));
+	const type = sleeperType(toHours(bed), toHours(wake));
 
 	d.sleep = {
 		hours,
