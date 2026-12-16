@@ -1,11 +1,29 @@
 import type { Year } from "../year";
+import { energyCases } from "./energy";
+import { heartCases } from "./heart";
 import { introCases } from "./intro";
+import { monthCases } from "./month";
+import { sleepCases } from "./sleep";
 import { stepsCases } from "./steps";
+import { streakCases } from "./streak";
+import { summaryCases } from "./summary";
 import type { Case } from "./types";
+import { verdictCases } from "./verdict";
+import { waterCases } from "./water";
+import { workoutsCases } from "./workouts";
 
 const cases: Record<string, Case[]> = {
 	intro: introCases,
 	steps: stepsCases,
+	month: monthCases,
+	heart: heartCases,
+	sleep: sleepCases,
+	water: waterCases,
+	streak: streakCases,
+	workouts: workoutsCases,
+	energy: energyCases,
+	verdict: verdictCases,
+	summary: summaryCases,
 };
 
 export function applyCase(data: Year, param?: string) {
