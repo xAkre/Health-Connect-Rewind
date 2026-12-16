@@ -1,8 +1,6 @@
 import {
 	BlendMode,
 	ClipOp,
-	FilterMode,
-	MipmapMode,
 	PaintStyle,
 	type SkCanvas,
 	Skia,
@@ -25,6 +23,7 @@ import {
 	spring,
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
+import { drawReveal, makeReveal } from "../reveal";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeText } from "../text";
 import {
@@ -476,31 +475,20 @@ function contours() {
 
 const ART = { x: -18, y: -42, w: page.w + 36, h: page.h + 84 };
 
-function artImage(levels: { path: SkPath; index: boolean }[], density: number) {
-	const k = Math.min(3, Math.max(1, density));
-	const surface = Skia.Surface.Make(
-		Math.ceil(ART.w * k),
-		Math.ceil(ART.h * k),
-	);
-
-	if (!surface) {
-		return null;
-	}
-
-	const canvas = surface.getCanvas();
+function artReveal(
+	levels: { path: SkPath; at: number; index: boolean }[],
+	density: number,
+) {
 	const thin = stroke("#ffffff", 0.75);
 	const thick = stroke("#ffffff", 1.5);
+	const span = levels.length ? levels[levels.length - 1].at + 0.01 : 0.01;
 
-	canvas.scale(k, k);
-	canvas.translate(-ART.x, -ART.y);
-
-	for (const level of levels) {
-		canvas.drawPath(level.path, level.index ? thick : thin);
-	}
-
-	surface.flush();
-
-	return surface.makeImageSnapshot();
+	return makeReveal(ART, density, span, (art, map) => {
+		for (const level of levels) {
+			art.drawPath(level.path, level.index ? thick : thin);
+			map.mark(level.path, level.at, level.index ? 1.5 : 0.75);
+		}
+	});
 }
 
 type Scene = ReturnType<typeof build>;
@@ -709,8 +697,6 @@ function build({ data, fonts, theme, density }: BuildContext) {
 	routeErase.setStrokeWidth(72);
 	routeErase.setStrokeCap(StrokeCap.Round);
 
-	const thin = stroke(theme.fg, 0.75);
-	const thick = stroke(theme.fg, 1.5);
 	const mask = Skia.Paint();
 
 	mask.setBlendMode(BlendMode.DstIn);
@@ -760,9 +746,7 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		bellX,
 		bellY,
 		bellLen,
-		levels,
-		art: artImage(levels, density),
-		artReady: levels.length ? levels[levels.length - 1].at + 0.35 : 0,
+		art: artReveal(levels, density),
 		kw: {
 			top: topW,
 			topH: kickerH + 12 + l1.h + 2,
@@ -787,8 +771,6 @@ function build({ data, fonts, theme, density }: BuildContext) {
 			})(),
 			tail: fill(theme.fg),
 			ring: stroke(theme.fg, 1.6),
-			thin,
-			thick,
 			tint: (() => {
 				const p = Skia.Paint();
 
@@ -828,29 +810,8 @@ function drawBackground(canvas: SkCanvas, t: number, s: Scene, v: View) {
 	canvas.scale(z, z);
 	canvas.translate(-cx, -cy);
 
-	if (s.art && t >= s.artReady) {
-		canvas.drawImageRectOptions(
-			s.art,
-			{ x: 0, y: 0, width: s.art.width(), height: s.art.height() },
-			{ x: ART.x, y: ART.y, width: ART.w, height: ART.h },
-			FilterMode.Linear,
-			MipmapMode.None,
-			s.paint.tint,
-		);
-	} else {
-		for (let i = 0; i < s.levels.length; i++) {
-			const level = s.levels[i];
-			const a = phase(t, level.at, 0.35);
-
-			if (a <= 0) {
-				continue;
-			}
-
-			const paint = level.index ? s.paint.thick : s.paint.thin;
-
-			paint.setAlphaf(a);
-			canvas.drawPath(level.path, paint);
-		}
+	if (s.art) {
+		drawReveal(canvas, s.art, t, 0.35, s.paint.tint);
 	}
 
 	canvas.restore();
