@@ -43,6 +43,7 @@
 		"lint": "biome lint",
 		"check": "biome check --write && node scripts/format-lock.mjs",
 		"typecheck": "tsc --noEmit",
+		"render": "node --no-warnings --import ./scripts/render/register.mjs scripts/render/render.mjs",
 		"postinstall": "patch-package"
 	},
 	"private": true
