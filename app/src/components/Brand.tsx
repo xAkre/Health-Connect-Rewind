@@ -25,7 +25,9 @@ export function Glyph({ size = 20, color = ink.black }) {
 export function Brand({ year, color = ink.black }: Props) {
 	return (
 		<View style={styles.row}>
-			<Glyph color={color} />
+			<View style={styles.mark}>
+				<Glyph color={color} />
+			</View>
 			<Text style={[type.brand, { color }]}>rewind</Text>
 			{year ? (
 				<Text style={[type.kicker, styles.year]}>{year}</Text>
@@ -40,6 +42,9 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 6,
 		height: 44,
+	},
+	mark: {
+		transform: [{ translateY: 3 }],
 	},
 	year: {
 		marginLeft: "auto",
