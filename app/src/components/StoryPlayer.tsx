@@ -2,15 +2,17 @@ import {
 	Canvas,
 	ClipOp,
 	createPicture,
-	FilterMode,
-	MipmapMode,
 	Picture,
 	Skia,
-	TileMode,
 	useImage,
 } from "@shopify/react-native-skia";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+	PixelRatio,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+} from "react-native";
 import {
 	Easing,
 	useDerivedValue,
@@ -19,13 +21,11 @@ import {
 	withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { buildChrome, drawChrome } from "@/story/chrome";
 import { useStoryFonts } from "@/story/fonts";
+import { buildStory, drawPage, fit, grainPaint } from "@/story/frame";
 import { clamp } from "@/story/motion";
-import { fill } from "@/story/paint";
 import { durationOf, page } from "@/story/slide";
 import { slides } from "@/story/slides";
-import { themeFor } from "@/story/theme";
 import type { Year } from "@/story/year";
 import { paper } from "@/theme/ink";
 
@@ -42,6 +42,8 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const fonts = useStoryFonts();
 	const grainImage = useImage(grainSource);
 	const { width, height } = useWindowDimensions();
+	const density =
+		Math.min(width / page.w, height / page.h) * PixelRatio.get();
 	const list = useMemo(() => slides.filter((s) => !s.skip?.(data)), [data]);
 	const [index, setIndex] = useState(() =>
 		Math.max(
@@ -62,46 +64,17 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const veil = useSharedValue(0);
 	const target = useSharedValue(0);
 
-	const built = useMemo(() => {
-		if (!fonts) {
-			return null;
-		}
+	const built = useMemo(
+		() => (fonts ? buildStory(list, data, fonts, density) : null),
+		[fonts, list, data, density],
+	);
 
-		return list.map((slide) => {
-			const theme = themeFor(slide.ink, slide.theme);
+	const grain = useMemo(
+		() => (grainImage ? grainPaint(grainImage) : null),
+		[grainImage],
+	);
 
-			return {
-				scene: slide.build({ data, fonts, theme }),
-				chrome: buildChrome(fonts, theme, data.year),
-				bg: fill(theme.bg),
-				ink: fill(slide.ink),
-			};
-		});
-	}, [fonts, list, data]);
-
-	const grain = useMemo(() => {
-		if (!grainImage) {
-			return null;
-		}
-
-		const paint = Skia.Paint();
-
-		paint.setShader(
-			grainImage.makeShaderOptions(
-				TileMode.Repeat,
-				TileMode.Repeat,
-				FilterMode.Linear,
-				MipmapMode.None,
-				Skia.Matrix().scale(0.5, 0.5),
-			),
-		);
-
-		return paint;
-	}, [grainImage]);
-
-	const scale = Math.min(width / page.w, height / page.h);
-	const ox = (width - page.w * scale) / 2;
-	const oy = (height - page.h * scale) / 2;
+	const frame = useMemo(() => fit(width, height), [width, height]);
 
 	const cut = useCallback((n: number) => {
 		current.current = n;
@@ -199,27 +172,19 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 				return;
 			}
 
-			const now = built[index];
 			const full = { x: 0, y: 0, width, height };
 
-			canvas.drawRect(full, now.bg);
-
-			if (grain) {
-				canvas.drawRect(full, grain);
-			}
-
-			canvas.save();
-			canvas.translate(ox, oy);
-			canvas.scale(scale, scale);
-			draw(canvas, time.value, now.scene);
-			drawChrome(
+			drawPage(
 				canvas,
-				now.chrome,
+				built[index],
+				draw,
+				time.value,
+				frame,
+				grain,
 				count,
 				index,
 				clamp(time.value / duration.value),
 			);
-			canvas.restore();
 
 			if (veil.value <= 0) {
 				return;
@@ -248,7 +213,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 
 			canvas.restore();
 		});
-	}, [built, draw, index, width, height, ox, oy, scale, grain, count]);
+	}, [built, draw, index, width, height, frame, grain, count]);
 
 	if (!built || !slide) {
 		return <View style={[styles.fill, { backgroundColor: paper.base }]} />;

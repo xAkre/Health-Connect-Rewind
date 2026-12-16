@@ -13,6 +13,7 @@ export type BuildContext = {
 	data: Year;
 	fonts: SkTypefaceFontProvider;
 	theme: Theme;
+	density: number;
 };
 
 export type Slide<S = unknown> = {
