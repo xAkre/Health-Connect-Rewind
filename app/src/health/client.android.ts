@@ -12,6 +12,7 @@ import {
 	SdkAvailabilityStatus,
 } from "react-native-health-connect";
 import { chapters, recordTypes } from "./chapters";
+import { readYear } from "./read";
 import type { Access, HealthClient, Presence, Scan } from "./types";
 
 const playStore =
@@ -137,6 +138,12 @@ export const health: HealthClient = {
 		);
 
 		return Object.fromEntries(entries) as Scan;
+	},
+
+	async read(year) {
+		await connect();
+
+		return readYear(year);
 	},
 
 	openSettings() {

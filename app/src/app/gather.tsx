@@ -8,6 +8,7 @@ import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
 import { YearBoard } from "@/components/YearBoard";
+import { loadYear } from "@/data/load";
 import { rewindYear } from "@/data/year";
 import { chapters } from "@/health/chapters";
 import { health } from "@/health/client";
@@ -36,6 +37,10 @@ export default function Gather() {
 
 		setScan(result);
 		setHistory(access.history);
+
+		if (Object.values(result).includes("found")) {
+			loadYear(year, true).catch(() => {});
+		}
 	}, [year]);
 
 	useEffect(() => {

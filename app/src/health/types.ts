@@ -1,4 +1,5 @@
 import type { RecordType } from "react-native-health-connect";
+import type { Raw } from "@/data/raw";
 import type { ChapterId } from "./chapters";
 
 export type Availability = "available" | "update" | "unavailable";
@@ -17,6 +18,7 @@ export type HealthClient = {
 	currentAccess: () => Promise<Access>;
 	requestAccess: () => Promise<Access>;
 	scan: (year: number) => Promise<Scan>;
+	read: (year: number) => Promise<Raw>;
 	openSettings: () => void;
 	openUpdate: () => void;
 };

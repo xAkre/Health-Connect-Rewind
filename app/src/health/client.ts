@@ -1,4 +1,5 @@
 import { chapters } from "./chapters";
+import { readYear } from "./read";
 import type { HealthClient, Scan } from "./types";
 
 export const health: HealthClient = {
@@ -19,6 +20,8 @@ export const health: HealthClient = {
 			chapters.map((chapter) => [chapter.id, "blocked"]),
 		) as Scan;
 	},
+
+	read: readYear,
 
 	openSettings() {},
 
