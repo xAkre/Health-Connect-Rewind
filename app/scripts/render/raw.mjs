@@ -1,0 +1,146 @@
+const { emptyRaw } = await import("../../src/data/raw.ts");
+const { seeded } = await import("../../src/story/random.ts");
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const OFFSET = HOUR;
+
+const KINDS = [
+	[56, 0.42, 38, 9.5],
+	[8, 0.2, 70, 24],
+	[70, 0.16, 45, 0],
+	[83, 0.12, 40, 0],
+	[74, 0.06, 35, 2.2],
+	[76, 0.04, 80, 0],
+];
+
+function pickKind(r) {
+	let acc = 0;
+
+	for (const kind of KINDS) {
+		acc += kind[1];
+
+		if (r < acc) {
+			return kind;
+		}
+	}
+
+	return KINDS[0];
+}
+
+function full(year, seed = 7) {
+	const raw = emptyRaw(year);
+	const rand = seeded(seed);
+	const days = raw.steps.length;
+	const origin = Date.UTC(year, 0, 1) - OFFSET;
+
+	for (let i = 0; i < days; i++) {
+		const season = 1 + 0.25 * Math.sin(((i - 80) / days) * 2 * Math.PI);
+		const steps = Math.round(8500 * season * (0.45 + rand() * 1.1));
+
+		raw.steps[i] = steps;
+		raw.metres[i] = steps * 0.78;
+		raw.kcal[i] = 1680 + steps * 0.045 + rand() * 120;
+		raw.litres[i] = rand() < 0.85 ? 2 + rand() * 2.6 : 0;
+		raw.heart.avg[i] = 66 + rand() * 10;
+		raw.heart.min[i] = 46 + rand() * 9;
+		raw.heart.max[i] = 120 + rand() * 50;
+		raw.heart.count[i] = 900 + Math.round(rand() * 400);
+
+		const hours = 5.4 + rand() * 3.6;
+		const wake = origin + i * DAY + (7 + rand() * 1.6) * HOUR;
+
+		raw.sleep.push({
+			start: wake - hours * HOUR,
+			end: wake,
+			offset: OFFSET,
+			awake: Math.round(rand() * 25),
+		});
+
+		if (rand() < 0.85) {
+			const [type, , minutes, km] = pickKind(rand());
+			const length = minutes * (0.6 + rand() * 0.9);
+			const start = origin + i * DAY + (17 + rand() * 2) * HOUR;
+
+			raw.exercise.push({
+				start,
+				end: start + length * 60_000,
+				offset: OFFSET,
+				type,
+				km: (km * length) / minutes,
+			});
+			raw.kcal[i] += length * 9;
+		}
+	}
+
+	const peak = raw.heart.max.indexOf(Math.max(...raw.heart.max));
+	const run = raw.exercise.find(
+		(e) =>
+			Math.floor((e.start + e.offset - origin - OFFSET) / DAY) === peak,
+	);
+
+	raw.heart.max[peak] = 186;
+	raw.heart.peakAt = run ? run.start + 10 * 60_000 : null;
+
+	const low = raw.heart.min.indexOf(Math.min(...raw.heart.min));
+
+	raw.heart.min[low] = 41;
+	raw.heart.lowAt =
+		raw.sleep[Math.min(low, raw.sleep.length - 1)].start + 3 * HOUR;
+	raw.resting = raw.resting.map((_, m) => 61 - m * 0.3);
+
+	return raw;
+}
+
+function keepDays(raw, from, to) {
+	const origin = Date.UTC(raw.year, 0, 1);
+	const inside = (at, offset) => {
+		const day = Math.floor((at + offset - origin) / DAY);
+
+		return day >= from && day <= to;
+	};
+
+	for (const key of ["steps", "metres", "kcal", "litres"]) {
+		raw[key] = raw[key].map((v, i) => (i >= from && i <= to ? v : 0));
+	}
+
+	for (const key of ["avg", "min", "max", "count"]) {
+		raw.heart[key] = raw.heart[key].map((v, i) =>
+			i >= from && i <= to ? v : 0,
+		);
+	}
+
+	raw.sleep = raw.sleep.filter((s) => inside(s.end, s.offset));
+	raw.exercise = raw.exercise.filter((s) => inside(s.start, s.offset));
+
+	return raw;
+}
+
+function only(raw, keys) {
+	const blank = emptyRaw(raw.year);
+
+	for (const key of Object.keys(blank)) {
+		if (!keys.includes(key) && key !== "year") {
+			raw[key] = blank[key];
+		}
+	}
+
+	return raw;
+}
+
+export function rawFixtures(year = 2026) {
+	return [
+		["full", full(year)],
+		["leap", full(2028, 3)],
+		["to-date", keepDays(full(year, 11), 0, 349)],
+		["late-start", keepDays(full(year, 12), 140, 349)],
+		["fortnight", keepDays(full(year, 13), 300, 314)],
+		["steps-only", only(full(year, 14), ["steps"])],
+		["no-resting", only(full(year, 15), ["steps", "metres", "heart"])],
+		[
+			"sleep-water",
+			only(full(year, 16), ["sleep", "litres", "kcal", "exercise"]),
+		],
+		["nothing", emptyRaw(year)],
+	];
+}

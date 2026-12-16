@@ -5,16 +5,18 @@ import { parseArgs } from "node:util";
 import { loadFonts } from "./fonts.mjs";
 import { initSkia } from "./skia.mjs";
 
-const usage = `usage: npm run render -- <slide> <seconds...> [--case <slide.key>] [--out <dir>] [--size <w>x<h>]
+const usage = `usage: npm run render -- <slide> <seconds...> [--case <slide.key> | --raw <fixture>] [--out <dir>] [--size <w>x<h>]
 
 Draws a story slide headless, exactly as the app does, at each time given,
 and writes <out>/<slide>[-<case>]-<seconds>.png. "end" means the slide's last frame.
-The default size is the design page at 2x (780x1688), the same as the prototype's frames.`;
+The default size is the design page at 2x (780x1688), the same as the prototype's frames.
+--raw draws the year derived from one of the synthetic readings in raw.mjs.`;
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
 	options: {
 		case: { type: "string" },
+		raw: { type: "string" },
 		out: { type: "string", default: "renders" },
 		size: { type: "string", default: "780x1688" },
 		help: { type: "boolean", short: "h" },
@@ -36,10 +38,17 @@ const { clamp } = await import("../../src/story/motion.ts");
 const { durationOf } = await import("../../src/story/slide.ts");
 const { slides } = await import("../../src/story/slides/index.ts");
 const { sampleYear } = await import("../../src/story/sample.ts");
+const { yearFrom } = await import("../../src/data/derive.ts");
 
 const [id, ...times] = positionals;
 const [width, height] = values.size.split("x").map(Number);
-const data = applyCase(sampleYear(), values.case);
+const data = values.raw
+	? yearFrom(
+			(await import("./raw.mjs"))
+				.rawFixtures()
+				.find(([name]) => name === values.raw)[1],
+		)
+	: applyCase(sampleYear(), values.case);
 const list = slides.filter((s) => !s.skip?.(data));
 const index = list.findIndex((s) => s.id === id);
 
@@ -63,7 +72,11 @@ const grainImage = Skia.Image.MakeImageFromEncoded(
 const grain = grainImage ? grainPaint(grainImage) : null;
 const slide = list[index];
 const dur = durationOf(slide, data);
-const name = values.case ? `${id}-${values.case.split(".").pop()}` : id;
+const name = values.raw
+	? `${id}-${values.raw}`
+	: values.case
+		? `${id}-${values.case.split(".").pop()}`
+		: id;
 
 mkdirSync(values.out, { recursive: true });
 

@@ -5,7 +5,10 @@ export type Workout = {
 	minutes: number;
 	sessions: number;
 	km?: number;
+	monthly?: number[];
 };
+
+export type DayWorkout = { kind: string; minutes: number };
 
 export type Year = {
 	year: number;
@@ -31,6 +34,7 @@ export type Year = {
 		};
 		quietest: { month: string; index: number; value: number };
 		daily: number[];
+		activeMonthly?: number[];
 	};
 	heart: {
 		restingStart: number;
@@ -77,13 +81,20 @@ export type Year = {
 		avgMinutes: number;
 		longest: { value: string; date: string; kind: string };
 		top: Workout[];
+		daily?: number[];
+		kinds?: number;
 	};
 	energy: {
 		totalKcal: number;
 		activeKcal: number;
 		activeDailyAvg: number;
 		activeMonthly: number[];
-		best: { date: string; kcal: number; why?: string };
+		best: {
+			date: string;
+			kcal: number;
+			why?: string;
+			workouts?: DayWorkout[];
+		};
 		pizzas: number;
 		marathons: number;
 	};

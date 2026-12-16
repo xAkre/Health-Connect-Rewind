@@ -1,0 +1,538 @@
+import { verdictFor } from "@/story/slides/verdict";
+import type { DayWorkout, Workout, Year } from "@/story/year";
+import { duringPhrase, exerciseOf } from "./exercise";
+import {
+	type Calendar,
+	clock,
+	dayLabel,
+	hm,
+	landmark,
+	monthOf,
+	sleeperType,
+	sum,
+	topPercent,
+} from "./figures";
+import { daysIn, type Raw } from "./raw";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const GOAL = 8000;
+const ACTIVE_STEPS = 5000;
+const STRIDE = 0.75;
+const BATHTUB = 200;
+const PIZZA = 2270;
+const MARATHON = 2600;
+
+const MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
+
+type Context = Calendar & {
+	year: number;
+	days: number;
+	daysInMonth: number[];
+	label: (i: number) => string;
+	dayAt: (local: number) => number;
+};
+
+type Session = {
+	day: number;
+	start: number;
+	end: number;
+	minutes: number;
+	km: number;
+	name: string;
+	kind: string;
+	distance: boolean;
+};
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+const hourOf = (local: number) => (((local % DAY) + DAY) % DAY) / HOUR;
+
+function context(year: number): Context {
+	const daysInMonth = MONTHS.map(
+		(_, m) => (Date.UTC(year, m + 1, 1) - Date.UTC(year, m, 1)) / DAY,
+	);
+	const monthStart = daysInMonth.map((_, m) => sum(daysInMonth.slice(0, m)));
+	const cal = { months: [...MONTHS], monthStart };
+	const origin = Date.UTC(year, 0, 1);
+
+	return {
+		...cal,
+		year,
+		days: daysIn(year),
+		daysInMonth,
+		label: (i) => (i >= 0 ? dayLabel(cal, i) : ""),
+		dayAt: (local) => Math.floor((local - origin) / DAY),
+	};
+}
+
+function pick(values: number[], better: (a: number, b: number) => boolean) {
+	let found = -1;
+
+	for (let i = 0; i < values.length; i++) {
+		if (values[i] > 0 && (found < 0 || better(values[i], values[found]))) {
+			found = i;
+		}
+	}
+
+	return found;
+}
+
+const highest = (values: number[]) => pick(values, (a, b) => a > b);
+
+const lowest = (values: number[]) => pick(values, (a, b) => a < b);
+
+function byMonth(ctx: Context, values: number[]) {
+	return ctx.months.map((_, m) =>
+		sum(
+			values.slice(
+				ctx.monthStart[m],
+				ctx.monthStart[m] + ctx.daysInMonth[m],
+			),
+		),
+	);
+}
+
+function countByMonth(ctx: Context, keep: (i: number) => boolean) {
+	return ctx.months.map((_, m) => {
+		let n = 0;
+
+		for (
+			let i = ctx.monthStart[m];
+			i < ctx.monthStart[m] + ctx.daysInMonth[m];
+			i++
+		) {
+			if (keep(i)) {
+				n++;
+			}
+		}
+
+		return n;
+	});
+}
+
+function circularMean(hours: number[]) {
+	const angles = hours.map((h) => (h / 24) * 2 * Math.PI);
+	const x = sum(angles.map(Math.cos));
+	const y = sum(angles.map(Math.sin));
+
+	return ((Math.atan2(y, x) / (2 * Math.PI)) * 24 + 24) % 24;
+}
+
+function span(minutes: number) {
+	const m = Math.round(minutes);
+
+	return m < 60 ? `${m}m` : hm(m / 60);
+}
+
+function sessionsOf(ctx: Context, raw: Raw): Session[] {
+	const sessions: Session[] = [];
+
+	for (const record of raw.exercise) {
+		const minutes = (record.end - record.start) / 60_000;
+		const day = ctx.dayAt(record.start + record.offset);
+
+		if (minutes < 1 || day < 0 || day >= ctx.days) {
+			continue;
+		}
+
+		const exercise = exerciseOf(record.type);
+
+		sessions.push({
+			day,
+			start: record.start,
+			end: record.end,
+			minutes,
+			km: record.km,
+			name: exercise.name,
+			kind: exercise.kind,
+			distance: !!exercise.distance,
+		});
+	}
+
+	return sessions;
+}
+
+function streakOf(ctx: Context, daily: number[]): Year["streak"] {
+	const runs: [number, number][] = [];
+
+	for (let i = 0, from = -1; i <= daily.length; i++) {
+		if (i < daily.length && daily[i] >= GOAL) {
+			if (from < 0) {
+				from = i;
+			}
+		} else if (from >= 0) {
+			runs.push([from, i - 1]);
+			from = -1;
+		}
+	}
+
+	runs.sort((a, b) => b[1] - b[0] - (a[1] - a[0]) || a[0] - b[0]);
+
+	const [a, b] = runs;
+	const goalDays = daily.filter((v) => v >= GOAL).length;
+
+	if (!a) {
+		return {
+			days: 0,
+			from: "",
+			to: "",
+			fromIndex: -1,
+			toIndex: -1,
+			goal: GOAL,
+			nextBest: null,
+			goalDays,
+		};
+	}
+
+	return {
+		days: a[1] - a[0] + 1,
+		from: ctx.label(a[0]),
+		to: ctx.label(a[1]),
+		fromIndex: a[0],
+		toIndex: a[1],
+		goal: GOAL,
+		nextBest: b
+			? {
+					days: b[1] - b[0] + 1,
+					from: ctx.label(b[0]),
+					to: ctx.label(b[1]),
+				}
+			: null,
+		goalDays,
+	};
+}
+
+function stepsOf(ctx: Context, raw: Raw, sessions: Session[]): Year["steps"] {
+	const daily = raw.steps.map((v) => Math.max(0, Math.round(v)));
+	const recorded = daily.filter((v) => v > 0).length;
+	const total = sum(daily);
+	const monthly = byMonth(ctx, daily).map((v) => Math.round(v / 1000));
+	const rec = countByMonth(ctx, (i) => daily[i] > 0);
+	const workoutDays = new Set(sessions.map((s) => s.day));
+	const active = (i: number) =>
+		daily[i] >= ACTIVE_STEPS || workoutDays.has(i);
+	const metres = sum(raw.metres);
+	const distanceKm = Math.round(
+		metres > 0 ? metres / 1000 : (total * STRIDE) / 1000,
+	);
+	const withData = ctx.months.map((_, m) => m).filter((m) => rec[m] > 0);
+	const whole = withData.filter((m) => rec[m] >= ctx.daysInMonth[m] - 3);
+	const pool = whole.length ? whole : withData;
+	const monthlyAvg = pool.length
+		? Math.round(sum(pool.map((m) => monthly[m])) / pool.length)
+		: 0;
+	const pk = pool.length
+		? pool.reduce((a, m) => (monthly[m] > monthly[a] ? m : a))
+		: 0;
+	const qt = pool.length
+		? pool.reduce((a, m) => (monthly[m] < monthly[a] ? m : a))
+		: 0;
+	const fi = daily.findIndex((v) => v > 0);
+	const bi = highest(daily);
+	const dailyAvg = recorded ? Math.round(total / recorded) : 0;
+
+	return {
+		total,
+		dailyAvg,
+		topPercent: recorded ? topPercent(dailyAvg) : 0,
+		activeDays: daily.filter((_, i) => active(i)).length,
+		distanceKm,
+		distanceLike: distanceKm > 0 ? landmark(distanceKm) : "",
+		first: { date: ctx.label(fi), value: fi >= 0 ? daily[fi] : 0 },
+		best: { date: ctx.label(bi), value: bi >= 0 ? daily[bi] : 0 },
+		monthly,
+		monthlyAvg,
+		peak: {
+			month: ctx.months[pk],
+			index: pk,
+			value: monthly[pk],
+			vsAverage: monthlyAvg
+				? Math.round((monthly[pk] / monthlyAvg - 1) * 100)
+				: 0,
+		},
+		quietest: { month: ctx.months[qt], index: qt, value: monthly[qt] },
+		daily,
+		activeMonthly: countByMonth(ctx, active),
+	};
+}
+
+function heartOf(
+	ctx: Context,
+	raw: Raw,
+	sessions: Session[],
+	asleep: (at: number) => boolean,
+): Year["heart"] {
+	const h = raw.heart;
+	const seen = (i: number) => h.count[i] > 0 && h.avg[i] > 0;
+	const weight = sum(h.count.map((c, i) => (seen(i) ? c : 0)));
+	const average = weight
+		? sum(h.avg.map((v, i) => (seen(i) ? v * h.count[i] : 0))) / weight
+		: 0;
+	const pi = highest(h.max.map((v, i) => (seen(i) ? v : 0)));
+	const li = lowest(h.min.map((v, i) => (seen(i) ? v : 0)));
+	const workoutAt = (at: number | null) =>
+		at === null
+			? undefined
+			: sessions.find((s) => at >= s.start && at <= s.end);
+	const peakWorkout = workoutAt(h.peakAt);
+	const peakDuring = peakWorkout
+		? duringPhrase(peakWorkout.kind)
+		: h.peakAt !== null && asleep(h.peakAt)
+			? "sleep"
+			: "";
+	const lowDuring = h.lowAt !== null && asleep(h.lowAt) ? "sleep" : "";
+	const months = raw.resting.map((v) => (v > 0 ? Math.round(v) : null));
+	const known = months.filter((v): v is number => v !== null);
+
+	return {
+		restingStart: known[0] ?? 0,
+		restingEnd: known[known.length - 1] ?? 0,
+		restingMonthly: months,
+		peak: {
+			value: pi >= 0 ? Math.round(h.max[pi]) : 0,
+			date: ctx.label(pi),
+			during: peakDuring,
+		},
+		lowest: {
+			value: li >= 0 ? Math.round(h.min[li]) : 0,
+			during: lowDuring,
+			date: ctx.label(li),
+		},
+		average: Math.round(average),
+		days: h.count.filter((_, i) => seen(i)).length,
+	};
+}
+
+function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
+	const nightly = Array<number>(ctx.days).fill(0);
+	const main = new Map<
+		number,
+		{ hours: number; bed: number; wake: number }
+	>();
+
+	for (const record of raw.sleep) {
+		const hours = (record.end - record.start) / HOUR - record.awake / 60;
+		const day = ctx.dayAt(record.end + record.offset);
+
+		if (hours <= 0 || day < 0 || day >= ctx.days) {
+			continue;
+		}
+
+		nightly[day] += hours;
+
+		const known = main.get(day);
+
+		if (!known || hours > known.hours) {
+			main.set(day, {
+				hours,
+				bed: hourOf(record.start + record.offset),
+				wake: hourOf(record.end + record.offset),
+			});
+		}
+	}
+
+	const nights = nightly.filter((h) => h > 0);
+
+	if (!nights.length) {
+		return {
+			hours: 0,
+			fullDays: 0,
+			avgNight: "",
+			avgNightHours: 0,
+			longest: { date: "", value: "" },
+			shortest: { date: "", value: "", hours: 0 },
+			bedtime: "",
+			wake: "",
+			type: "",
+			nightly: nightly.map(() => 0),
+		};
+	}
+
+	const total = sum(nights);
+	const mean = total / nights.length;
+	const li = highest(nightly);
+	const real = nightly.map((h) => (h >= 2 ? h : 0));
+	const si = real.some((h) => h > 0) ? lowest(real) : lowest(nightly);
+	const proper = [...main.values()].filter((n) => n.hours >= 3);
+	const pool = proper.length ? proper : [...main.values()];
+	const bed = circularMean(pool.map((n) => n.bed));
+	const wake = circularMean(pool.map((n) => n.wake));
+
+	return {
+		hours: Math.round(total),
+		fullDays: Math.floor(total / 24),
+		avgNight: hm(mean),
+		avgNightHours: round1(mean),
+		longest: { date: ctx.label(li), value: hm(nightly[li]) },
+		shortest: {
+			date: ctx.label(si),
+			value: hm(nightly[si]),
+			hours: round1(nightly[si]),
+		},
+		bedtime: clock(bed),
+		wake: clock(wake),
+		type: sleeperType(bed, wake),
+		nightly: nightly.map(round1),
+	};
+}
+
+function asleepAt(raw: Raw) {
+	return (at: number) =>
+		raw.sleep.some((record) => at >= record.start && at <= record.end);
+}
+
+function waterOf(ctx: Context, raw: Raw): Year["water"] {
+	const daily = raw.litres;
+	const logged = daily.filter((v) => v > 0).length;
+	const total = sum(daily);
+	const dailyAvg = logged ? round1(total / logged) : 0;
+	const bi = highest(daily);
+
+	return {
+		litres: Math.round(total),
+		dailyAvg,
+		best: { date: ctx.label(bi), value: bi >= 0 ? round1(daily[bi]) : 0 },
+		glasses: Math.round(total * 4),
+		glassesPerDay: Math.round(dailyAvg * 4),
+		bathtubs: round1(total / BATHTUB),
+	};
+}
+
+function workoutsOf(ctx: Context, sessions: Session[]): Year["workouts"] {
+	const groups = new Map<string, Workout & { monthly: number[] }>();
+	const daily = Array<number>(ctx.days).fill(0);
+
+	for (const s of sessions) {
+		const group = groups.get(s.name) ?? {
+			name: s.name,
+			minutes: 0,
+			sessions: 0,
+			km: 0,
+			monthly: Array<number>(12).fill(0),
+		};
+
+		group.minutes += s.minutes;
+		group.sessions += 1;
+		group.monthly[monthOf(ctx, s.day)] += s.minutes;
+
+		if (s.distance) {
+			group.km = (group.km ?? 0) + s.km;
+		}
+
+		groups.set(s.name, group);
+		daily[s.day] += 1;
+	}
+
+	const top = [...groups.values()]
+		.sort((a, b) => b.minutes - a.minutes)
+		.slice(0, 5)
+		.map(({ km, ...group }) => ({
+			...group,
+			minutes: Math.round(group.minutes),
+			monthly: group.monthly.map(Math.round),
+			...(km && km >= 1 ? { km: Math.round(km) } : {}),
+		}));
+	const minutes = Math.round(sum(sessions.map((s) => s.minutes)));
+	const longest = sessions.reduce<Session | null>(
+		(a, s) => (!a || s.minutes > a.minutes ? s : a),
+		null,
+	);
+
+	return {
+		minutes,
+		sessions: sessions.length,
+		avgMinutes: sessions.length ? Math.round(minutes / sessions.length) : 0,
+		longest: longest
+			? {
+					value: span(longest.minutes),
+					date: ctx.label(longest.day),
+					kind: longest.kind,
+				}
+			: { value: "", date: "", kind: "" },
+		top,
+		daily,
+		kinds: groups.size,
+	};
+}
+
+function basalOf(kcal: number[]) {
+	const sorted = kcal.filter((v) => v > 0).sort((a, b) => a - b);
+	const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+
+	if (median < 1200) {
+		return 0;
+	}
+
+	const full = sorted.filter((v) => v >= 0.6 * median);
+
+	return full[Math.floor(full.length * 0.1)] ?? 0;
+}
+
+function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
+	const kcal = raw.kcal;
+	const logged = kcal.filter((v) => v > 0).length;
+	const basal = basalOf(kcal);
+	const active = kcal.map((v) => (v > 0 ? Math.max(0, v - basal) : 0));
+	const activeKcal = Math.round(sum(active));
+	const bi = highest(active);
+	const workouts: DayWorkout[] = sessions
+		.filter((s) => s.day === bi)
+		.map((s) => ({ kind: s.kind, minutes: Math.round(s.minutes) }));
+
+	return {
+		totalKcal: Math.round(sum(kcal)),
+		activeKcal,
+		activeDailyAvg: logged ? Math.round(activeKcal / logged) : 0,
+		activeMonthly: byMonth(ctx, active).map((v) => round1(v / 1000)),
+		best: {
+			date: ctx.label(bi),
+			kcal: bi >= 0 ? Math.round(active[bi]) : 0,
+			...(workouts.length ? { workouts } : {}),
+		},
+		pizzas: Math.round(activeKcal / PIZZA),
+		marathons: Math.round(activeKcal / MARATHON),
+	};
+}
+
+export function yearFrom(raw: Raw): Year {
+	const ctx = context(raw.year);
+	const sessions = sessionsOf(ctx, raw);
+	const steps = stepsOf(ctx, raw, sessions);
+	const year: Year = {
+		year: raw.year,
+		months: [...ctx.months],
+		daysInMonth: [...ctx.daysInMonth],
+		monthStart: [...ctx.monthStart],
+		steps,
+		heart: heartOf(ctx, raw, sessions, asleepAt(raw)),
+		sleep: sleepOf(ctx, raw),
+		water: waterOf(ctx, raw),
+		streak: streakOf(ctx, steps.daily),
+		workouts: workoutsOf(ctx, sessions),
+		energy: energyOf(ctx, raw, sessions),
+		verdict: { type: "", traits: [], reason: "" },
+	};
+	const verdict = verdictFor(year);
+
+	year.verdict = {
+		type: verdict.type,
+		traits: verdict.traits,
+		reason: verdict.reason,
+	};
+
+	return year;
+}
