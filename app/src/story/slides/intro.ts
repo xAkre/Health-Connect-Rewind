@@ -742,7 +742,12 @@ function drawHead(canvas: SkCanvas, t: number, s: Scene) {
 		const x = safe.x + s.dayW + 0.16 * date.size + 0.04 * date.size;
 		const top = wheel.top;
 
-		canvas.saveLayer();
+		canvas.saveLayer(undefined, {
+			x: x - 0.04 * date.size,
+			y: top,
+			width: 260,
+			height: wheel.slot,
+		});
 		canvas.clipRect(
 			{ x: x - 0.04 * date.size, y: top, width: 260, height: wheel.slot },
 			ClipOp.Intersect,
@@ -797,23 +802,32 @@ function drawTitle(canvas: SkCanvas, t: number, s: Scene) {
 			continue;
 		}
 
-		const paint = Skia.Paint();
+		const y = w.y + 0.3 * h1.size * (1 - p);
 
-		paint.setAlphaf(p);
-
-		if (p < 0.99) {
-			paint.setImageFilter(
-				Skia.ImageFilter.MakeBlur(
-					6 * (1 - p),
-					6 * (1 - p),
-					TileMode.Decal,
-					null,
-				),
-			);
+		if (p >= 0.999) {
+			w.t.p.paint(canvas, w.x, y);
+			continue;
 		}
 
-		canvas.saveLayer(paint);
-		w.t.p.paint(canvas, w.x, w.y + 0.3 * h1.size * (1 - p));
+		const paint = Skia.Paint();
+		const m = 18 + 0.3 * h1.size;
+
+		paint.setAlphaf(p);
+		paint.setImageFilter(
+			Skia.ImageFilter.MakeBlur(
+				6 * (1 - p),
+				6 * (1 - p),
+				TileMode.Decal,
+				null,
+			),
+		);
+		canvas.saveLayer(paint, {
+			x: w.x - m,
+			y: y - m,
+			width: w.t.w + 2 * m,
+			height: w.t.h + 2 * m,
+		});
+		w.t.p.paint(canvas, w.x, y);
 		canvas.restore();
 	}
 

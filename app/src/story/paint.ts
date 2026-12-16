@@ -5,6 +5,7 @@ import {
 	type SkCanvas,
 	Skia,
 	type SkPaint,
+	type SkRect,
 	StrokeCap,
 	StrokeJoin,
 } from "@shopify/react-native-skia";
@@ -44,7 +45,12 @@ export function eraser(blur: number) {
 	return p;
 }
 
-export function faded(canvas: SkCanvas, alpha: number, draw: () => void) {
+export function faded(
+	canvas: SkCanvas,
+	alpha: number,
+	draw: () => void,
+	bounds?: SkRect,
+) {
 	"worklet";
 
 	if (alpha <= 0.001) {
@@ -60,7 +66,7 @@ export function faded(canvas: SkCanvas, alpha: number, draw: () => void) {
 	const p = Skia.Paint();
 
 	p.setAlphaf(alpha);
-	canvas.saveLayer(p);
+	canvas.saveLayer(p, bounds ?? null);
 	draw();
 	canvas.restore();
 }
