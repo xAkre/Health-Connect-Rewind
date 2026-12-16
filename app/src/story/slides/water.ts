@@ -904,65 +904,6 @@ function drawBackdrop(canvas: SkCanvas, t: number, s: Scene, v: View) {
 	canvas.restore();
 }
 
-function drawHero(canvas: SkCanvas, t: number, s: Scene, v: View) {
-	"worklet";
-
-	const kick = 1 - v.kf;
-
-	if (kick > 0.001) {
-		const top = PY + KICK.y - v.kf * 26;
-		const rise = 1.05 * KICK.h * (1 - settle(phase(t, 0.35, 1)));
-
-		if (rise < KICK.h * 1.05) {
-			faded(
-				canvas,
-				kick,
-				() => {
-					canvas.save();
-					canvas.clipRect(
-						{
-							x: PX,
-							y: top,
-							width: WIDTH,
-							height: KICK.h + 0.08 * KICK.size,
-						},
-						ClipOp.Intersect,
-						true,
-					);
-					s.kicker.p.paint(canvas, PX, top + rise);
-					canvas.restore();
-				},
-				{ x: PX - 10, y: top - 10, width: WIDTH + 20, height: 60 },
-			);
-		}
-	}
-
-	canvas.save();
-	canvas.translate(PX + HERO.x, PY + v.heroY);
-	canvas.scale(v.heroS, v.heroS);
-	drawNumber(canvas, t, s);
-
-	const up = settle(phase(t, 1.9, 1));
-
-	if (up > 0) {
-		canvas.save();
-		canvas.clipRect(
-			{
-				x: UNIT.x,
-				y: UNIT.y,
-				width: s.heroW - UNIT.x,
-				height: UNIT.h + 0.08 * UNIT.size,
-			},
-			ClipOp.Intersect,
-			true,
-		);
-		s.unit.p.paint(canvas, UNIT.x, UNIT.y + 1.05 * UNIT.h * (1 - up));
-		canvas.restore();
-	}
-
-	canvas.restore();
-}
-
 function drawNumber(canvas: SkCanvas, t: number, s: Scene) {
 	"worklet";
 
@@ -1023,6 +964,65 @@ function drawNumber(canvas: SkCanvas, t: number, s: Scene) {
 
 	for (let i = 0; i < s.sepX.length; i++) {
 		s.comma.p.paint(canvas, s.sepX[i], 0);
+	}
+
+	canvas.restore();
+}
+
+function drawHero(canvas: SkCanvas, t: number, s: Scene, v: View) {
+	"worklet";
+
+	const kick = 1 - v.kf;
+
+	if (kick > 0.001) {
+		const top = PY + KICK.y - v.kf * 26;
+		const rise = 1.05 * KICK.h * (1 - settle(phase(t, 0.35, 1)));
+
+		if (rise < KICK.h * 1.05) {
+			faded(
+				canvas,
+				kick,
+				() => {
+					canvas.save();
+					canvas.clipRect(
+						{
+							x: PX,
+							y: top,
+							width: WIDTH,
+							height: KICK.h + 0.08 * KICK.size,
+						},
+						ClipOp.Intersect,
+						true,
+					);
+					s.kicker.p.paint(canvas, PX, top + rise);
+					canvas.restore();
+				},
+				{ x: PX - 10, y: top - 10, width: WIDTH + 20, height: 60 },
+			);
+		}
+	}
+
+	canvas.save();
+	canvas.translate(PX + HERO.x, PY + v.heroY);
+	canvas.scale(v.heroS, v.heroS);
+	drawNumber(canvas, t, s);
+
+	const up = settle(phase(t, 1.9, 1));
+
+	if (up > 0) {
+		canvas.save();
+		canvas.clipRect(
+			{
+				x: UNIT.x,
+				y: UNIT.y,
+				width: s.heroW - UNIT.x,
+				height: UNIT.h + 0.08 * UNIT.size,
+			},
+			ClipOp.Intersect,
+			true,
+		);
+		s.unit.p.paint(canvas, UNIT.x, UNIT.y + 1.05 * UNIT.h * (1 - up));
+		canvas.restore();
 	}
 
 	canvas.restore();
