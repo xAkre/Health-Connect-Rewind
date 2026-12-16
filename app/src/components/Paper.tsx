@@ -16,14 +16,18 @@ function Grain() {
 	const { width, height } = useWindowDimensions();
 	const columns = Math.ceil(width / tile);
 	const rows = Math.ceil(height / tile);
+	const tiles = Array.from(
+		{ length: columns * rows },
+		(_, i) => `${i % columns}:${Math.floor(i / columns)}`,
+	);
 
 	return (
 		<View
 			pointerEvents="none"
 			style={[styles.grain, { width: columns * tile }]}
 		>
-			{Array.from({ length: columns * rows }, (_, index) => (
-				<Image key={index} source={grain} style={styles.tile} />
+			{tiles.map((key) => (
+				<Image key={key} source={grain} style={styles.tile} />
 			))}
 		</View>
 	);
