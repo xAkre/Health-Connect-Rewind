@@ -21,9 +21,11 @@ import {
 	withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { useScenes } from "@/hooks/useScenes";
 import { useStoryFonts } from "@/story/fonts";
-import { buildStory, drawPage, fit, grainPaint } from "@/story/frame";
+import { drawPage, fit, grainPaint } from "@/story/frame";
 import { clamp } from "@/story/motion";
+import { fill } from "@/story/paint";
 import { durationOf, page } from "@/story/slide";
 import { slides } from "@/story/slides";
 import type { Year } from "@/story/year";
@@ -64,10 +66,8 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const veil = useSharedValue(0);
 	const target = useSharedValue(0);
 
-	const built = useMemo(
-		() => (fonts ? buildStory(list, data, fonts, density) : null),
-		[fonts, list, data, density],
-	);
+	const built = useScenes(list, data, fonts, density, index);
+	const inks = useMemo(() => list.map((s) => fill(s.ink)), [list]);
 
 	const grain = useMemo(
 		() => (grainImage ? grainPaint(grainImage) : null),
@@ -176,7 +176,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 
 			drawPage(
 				canvas,
-				built[index],
+				built,
 				draw,
 				time.value,
 				frame,
@@ -205,7 +205,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 			layer.setAlphaf(veil.value);
 			canvas.saveLayer(layer);
 			canvas.clipPath(dome, ClipOp.Intersect, true);
-			canvas.drawRect(full, built[target.value].ink);
+			canvas.drawRect(full, inks[target.value]);
 
 			if (grain) {
 				canvas.drawRect(full, grain);
@@ -213,7 +213,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 
 			canvas.restore();
 		});
-	}, [built, draw, index, width, height, frame, grain, count]);
+	});
 
 	if (!built || !slide) {
 		return <View style={[styles.fill, { backgroundColor: paper.base }]} />;

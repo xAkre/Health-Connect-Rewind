@@ -41,22 +41,20 @@ export function fit(width: number, height: number): Fit {
 	};
 }
 
-export function buildStory(
-	list: Slide[],
+export function buildSlide(
+	slide: Slide,
 	data: Year,
 	fonts: SkTypefaceFontProvider,
 	density: number,
-): Built[] {
-	return list.map((slide) => {
-		const theme = themeFor(slide.ink, slide.theme);
+): Built {
+	const theme = themeFor(slide.ink, slide.theme);
 
-		return {
-			scene: slide.build({ data, fonts, theme, density }),
-			chrome: buildChrome(fonts, theme, data.year),
-			bg: fill(theme.bg),
-			ink: fill(slide.ink),
-		};
-	});
+	return {
+		scene: slide.build({ data, fonts, theme, density }),
+		chrome: buildChrome(fonts, theme, data.year),
+		bg: fill(theme.bg),
+		ink: fill(slide.ink),
+	};
 }
 
 export function grainPaint(image: SkImage) {

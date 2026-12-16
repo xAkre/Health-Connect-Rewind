@@ -113,7 +113,7 @@ function loadFonts(Skia) {
 
 const Skia = await initSkia();
 const { applyCase } = await import("../../src/story/cases/index.ts");
-const { buildStory, drawPage, fit, grainPaint } = await import(
+const { buildSlide, drawPage, fit, grainPaint } = await import(
 	"../../src/story/frame.ts"
 );
 const { clamp } = await import("../../src/story/motion.ts");
@@ -138,7 +138,7 @@ if (index < 0) {
 const frame = fit(width, height);
 const density = frame.scale;
 const fonts = loadFonts(Skia);
-const built = buildStory(list, data, fonts, density);
+const built = buildSlide(list[index], data, fonts, density);
 const grainImage = Skia.Image.MakeImageFromEncoded(
 	Skia.Data.fromBytes(
 		new Uint8Array(readFileSync(join(root, "assets/grain.png"))),
@@ -158,7 +158,7 @@ for (const time of times) {
 
 	drawPage(
 		canvas,
-		built[index],
+		built,
 		slide.draw,
 		t,
 		frame,
