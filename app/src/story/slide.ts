@@ -1,0 +1,32 @@
+import type {
+	SkCanvas,
+	SkTypefaceFontProvider,
+} from "@shopify/react-native-skia";
+import type { Theme, ThemeKind } from "./theme";
+import type { Year } from "./year";
+
+export const page = { w: 390, h: 844 };
+
+export const safe = { x: 24, top: 72, bottom: 96, w: 342 };
+
+export type BuildContext = {
+	data: Year;
+	fonts: SkTypefaceFontProvider;
+	theme: Theme;
+};
+
+export type Slide<S = unknown> = {
+	id: string;
+	name: string;
+	ink: string;
+	theme: ThemeKind;
+	dur: number;
+	noshare?: boolean;
+	skip?: (data: Year) => boolean | string;
+	build: (ctx: BuildContext) => S;
+	draw: (canvas: SkCanvas, t: number, scene: S) => void;
+};
+
+export function defineSlide<S>(slide: Slide<S>) {
+	return slide as Slide<unknown>;
+}

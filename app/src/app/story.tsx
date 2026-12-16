@@ -1,30 +1,35 @@
-import { router } from "expo-router";
-import { Brand } from "@/components/Brand";
-import { InkButton } from "@/components/InkButton";
-import { Message } from "@/components/Message";
-import { Paper } from "@/components/Paper";
-import { YearBoard } from "@/components/YearBoard";
-import { rewindYear } from "@/data/year";
+import { useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useMemo } from "react";
+import { StoryPlayer } from "@/components/StoryPlayer";
+import { applyCase } from "@/story/cases";
+import { sampleYear } from "@/story/sample";
+
+type Params = {
+	slide?: string;
+	case?: string;
+	at?: string;
+	hold?: string;
+};
 
 export default function Story() {
-	const year = rewindYear();
+	const params = useLocalSearchParams<Params>();
+	const data = useMemo(
+		() => applyCase(sampleYear(), params.case),
+		[params.case],
+	);
+	const at = params.at === undefined ? undefined : Number(params.at);
 
 	return (
-		<Paper>
-			<Brand year={year} />
-			<Message
-				kicker="Coming next"
-				title="The story"
-				accent="starts here."
-				body="The slides come next. This page stands in for them so the setup can be tested from start to finish."
-				art={<YearBoard year={year} />}
-			>
-				<InkButton
-					label="Back"
-					variant="line"
-					onPress={() => router.back()}
-				/>
-			</Message>
-		</Paper>
+		<>
+			<StatusBar hidden />
+			<StoryPlayer
+				key={`${params.slide}-${params.case}-${params.at}`}
+				data={data}
+				start={params.slide}
+				at={at}
+				hold={params.hold !== undefined}
+			/>
+		</>
 	);
 }
