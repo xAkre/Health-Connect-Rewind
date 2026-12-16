@@ -15,13 +15,19 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm run check               # format and lint with Biome (JSON included)
+npm run typecheck           # typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `npm run check` and `npm run typecheck` before declaring any task done.
+
+## Code style
+
+- Biome formats everything, JSON included: tabs, width 4. Re-run `npm run check` after any tool rewrites a file.
+- No comments in code.
+- Leave a blank line before `if`, `for`, `while`, `switch`, `try` and `return`, unless it is the first statement in its block.
 
 ## Navigation & Routing
 
