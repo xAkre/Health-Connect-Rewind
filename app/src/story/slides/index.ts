@@ -1,3 +1,4 @@
 import type { Slide } from "../slide";
+import { intro } from "./intro";
 
-export const slides: Slide[] = [];
+export const slides: Slide[] = [intro];
