@@ -23,21 +23,20 @@ export function ChapterRow({
 	dim = false,
 }: Props) {
 	return (
-		<Animated.View
-			entering={rise(delay)}
-			style={[styles.row, dim && styles.dim]}
-		>
-			<View style={[styles.dot, { backgroundColor: color }]} />
-			<Text style={styles.name}>{name}</Text>
-			<Text
-				style={[
-					type.label,
-					styles.detail,
-					detailColor && { color: detailColor },
-				]}
-			>
-				{detail}
-			</Text>
+		<Animated.View entering={rise(delay)}>
+			<View style={[styles.row, dim && styles.dim]}>
+				<View style={[styles.dot, { backgroundColor: color }]} />
+				<Text style={styles.name}>{name}</Text>
+				<Text
+					style={[
+						type.label,
+						styles.detail,
+						detailColor && { color: detailColor },
+					]}
+				>
+					{detail}
+				</Text>
+			</View>
 		</Animated.View>
 	);
 }
