@@ -1,9 +1,11 @@
 import type { Year } from "../year";
 import { introCases } from "./intro";
+import { stepsCases } from "./steps";
 import type { Case } from "./types";
 
 const cases: Record<string, Case[]> = {
 	intro: introCases,
+	steps: stepsCases,
 };
 
 export function applyCase(data: Year, param?: string) {
