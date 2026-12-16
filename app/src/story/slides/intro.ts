@@ -30,6 +30,7 @@ import {
 	withAlpha,
 } from "../paint";
 import { seeded } from "../random";
+import { drawRaster, type Raster, raster } from "../raster";
 import { type BuildContext, defineSlide, safe } from "../slide";
 import { makeFont, makeText, type Text } from "../text";
 
@@ -46,6 +47,8 @@ const GAPS = { start: 0.5, dur: 0.8 };
 const REW = { start: 2.75, dur: 1.75, fade: 0.24 };
 const AT = { rew: 2.5, out: 4.75, title: 4.95 };
 const BG_IN = AT.out + 0.5;
+const ALMANAC = { x: 0, y: 56, w: 390, h: 708 };
+const ALMANAC_SETTLED = Math.max(BG_IN + 0.07 * 5 + 0.7, AT.title + 0.25);
 const AL = { dx: 14.5, dy: 14, cols: [24, 147, 270], rows: [78, 610] };
 
 const head = { y: safe.top + 30 };
@@ -130,6 +133,8 @@ type Scene = {
 	words: Word[];
 	line: Text;
 	tables: { pic: SkPicture; x: number; y: number }[];
+	almanac: Raster | null;
+	almanacPaint: SkPaint;
 	keep: { x: number; y: number; w: number; h: number }[];
 };
 
@@ -421,6 +426,21 @@ function build(ctx: BuildContext): Scene {
 		{ x: safe.x, y: sub.y, w: line.w, h: sub.h },
 	];
 
+	const erase = eraser(6);
+	const almanac = raster(ALMANAC, ctx.density, (canvas) => {
+		for (const table of tables) {
+			canvas.save();
+			canvas.translate(table.x, table.y);
+			canvas.drawPicture(table.pic);
+			canvas.restore();
+		}
+
+		eraseAlmanac(canvas, erase, keep, 1);
+	});
+	const almanacPaint = Skia.Paint();
+
+	almanacPaint.setAlphaf(0.1);
+
 	const mask = Skia.Paint();
 
 	mask.setBlendMode(BlendMode.DstIn);
@@ -444,7 +464,9 @@ function build(ctx: BuildContext): Scene {
 		glyphFill: fill(theme.fg),
 		glyphEdge: stroke(theme.fg, 8),
 		mask,
-		erase: eraser(6),
+		erase,
+		almanac,
+		almanacPaint,
 		glyph: glyphPath(),
 		marks,
 		gaps,
@@ -500,10 +522,45 @@ function drawGlyph(
 	});
 }
 
+function eraseAlmanac(
+	canvas: SkCanvas,
+	erase: SkPaint,
+	keep: { x: number; y: number; w: number; h: number }[],
+	tk: number,
+) {
+	"worklet";
+
+	erase.setAlphaf(1);
+	canvas.drawRRect(
+		{ rect: { x: 10, y: 24, width: 370, height: 40 }, rx: 12, ry: 12 },
+		erase,
+	);
+	canvas.drawRRect(
+		{ rect: { x: 90, y: 724, width: 210, height: 120 }, rx: 20, ry: 20 },
+		erase,
+	);
+	erase.setAlphaf(tk);
+
+	for (let i = 0; i < keep.length; i++) {
+		const r = keep[i];
+
+		canvas.drawRect(
+			{ x: r.x - 6, y: r.y - 6, width: r.w + 12, height: r.h + 12 },
+			erase,
+		);
+	}
+}
+
 function drawAlmanac(canvas: SkCanvas, t: number, s: Scene) {
 	"worklet";
 
 	if (t < BG_IN) {
+		return;
+	}
+
+	if (s.almanac && t >= ALMANAC_SETTLED) {
+		drawRaster(canvas, s.almanac, s.almanacPaint);
+
 		return;
 	}
 
@@ -524,31 +581,7 @@ function drawAlmanac(canvas: SkCanvas, t: number, s: Scene) {
 		});
 	}
 
-	const erase = s.erase;
-
-	erase.setAlphaf(1);
-	canvas.drawRRect(
-		{ rect: { x: 10, y: 24, width: 370, height: 40 }, rx: 12, ry: 12 },
-		erase,
-	);
-	canvas.drawRRect(
-		{ rect: { x: 90, y: 724, width: 210, height: 120 }, rx: 20, ry: 20 },
-		erase,
-	);
-
-	const tk = clamp((t - AT.title + 0.15) / 0.4);
-
-	erase.setAlphaf(tk);
-
-	for (let i = 0; i < s.keep.length; i++) {
-		const r = s.keep[i];
-
-		canvas.drawRect(
-			{ x: r.x - 6, y: r.y - 6, width: r.w + 12, height: r.h + 12 },
-			erase,
-		);
-	}
-
+	eraseAlmanac(canvas, s.erase, s.keep, clamp((t - AT.title + 0.15) / 0.4));
 	canvas.restore();
 }
 
