@@ -151,7 +151,7 @@ export default function Connect() {
 							<ChapterRow
 								name="Your whole year"
 								color={ink.black}
-								detail="history"
+								detail="past data"
 								delay={360 + chapters.length * 70}
 							/>
 						</View>
@@ -159,9 +159,10 @@ export default function Connect() {
 							entering={rise(900)}
 							style={[type.note, styles.note]}
 						>
-							Health Connect asks you next, one thing at a time.
-							Anything you leave off, Rewind simply skips. Without
-							your history, it can only see the last 30 days.
+							Health Connect asks next: first what to share, then
+							your past data. Anything you leave off, Rewind
+							simply skips. Without past data, it only sees the
+							last 30 days.
 						</Animated.Text>
 					</ScrollView>
 					<Animated.View entering={rise(1000)} style={styles.foot}>
