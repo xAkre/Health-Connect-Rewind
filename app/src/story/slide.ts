@@ -20,7 +20,7 @@ export type Slide<S = unknown> = {
 	name: string;
 	ink: string;
 	theme: ThemeKind;
-	dur: number;
+	dur: number | ((data: Year) => number);
 	noshare?: boolean;
 	skip?: (data: Year) => boolean | string;
 	build: (ctx: BuildContext) => S;
@@ -29,4 +29,12 @@ export type Slide<S = unknown> = {
 
 export function defineSlide<S>(slide: Slide<S>) {
 	return slide as Slide<unknown>;
+}
+
+export function durationOf(slide: Slide | undefined, data: Year) {
+	if (!slide) {
+		return 10;
+	}
+
+	return typeof slide.dur === "function" ? slide.dur(data) : slide.dur;
 }

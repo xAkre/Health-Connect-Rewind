@@ -23,7 +23,7 @@ import { buildChrome, drawChrome } from "@/story/chrome";
 import { useStoryFonts } from "@/story/fonts";
 import { clamp } from "@/story/motion";
 import { fill } from "@/story/paint";
-import { page } from "@/story/slide";
+import { durationOf, page } from "@/story/slide";
 import { slides } from "@/story/slides";
 import { themeFor } from "@/story/theme";
 import type { Year } from "@/story/year";
@@ -57,7 +57,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const time = useSharedValue(at ?? 0);
 	const paused = useSharedValue(false);
 	const advancing = useSharedValue(false);
-	const duration = useSharedValue(list[index]?.dur ?? 10);
+	const duration = useSharedValue(durationOf(list[index], data));
 	const cover = useSharedValue(0);
 	const veil = useSharedValue(0);
 	const target = useSharedValue(0);
@@ -145,7 +145,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	useEffect(() => {
 		time.value = at ?? 0;
 		advancing.value = false;
-		duration.value = list[index]?.dur ?? 10;
+		duration.value = durationOf(list[index], data);
 
 		if (!moving.current) {
 			return;
@@ -168,7 +168,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 		});
 
 		return () => cancelAnimationFrame(frame);
-	}, [index, list, at, time, advancing, duration, veil, cover]);
+	}, [index, list, data, at, time, advancing, duration, veil, cover]);
 
 	const next = useCallback(() => go(current.current + 1), [go]);
 
