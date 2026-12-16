@@ -7,6 +7,7 @@ import { ChapterRow } from "@/components/ChapterRow";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
+import { YearBoard } from "@/components/YearBoard";
 import { rewindYear } from "@/data/year";
 import { chapters } from "@/health/chapters";
 import { health } from "@/health/client";
@@ -77,6 +78,7 @@ export default function Connect() {
 					title="Health Connect"
 					accent="needs an update."
 					body="Rewind reads your year from Health Connect. Update it from the Play Store, then come back here."
+					art={<YearBoard year={year} empty />}
 				>
 					<InkButton
 						label="Update Health Connect"
@@ -94,6 +96,7 @@ export default function Connect() {
 					title="Health Connect"
 					accent="isn’t here."
 					body="Rewind needs Health Connect to read your year, and it isn’t available on this phone."
+					art={<YearBoard year={year} empty />}
 				>
 					<InkButton
 						label="Check again"
@@ -107,6 +110,7 @@ export default function Connect() {
 					title="There’s nothing"
 					accent="to play back yet."
 					body="Rewind can only tell the story of what you share. Pick at least one thing, like steps or sleep."
+					art={<YearBoard year={year} empty />}
 				>
 					<InkButton label="Choose what to share" onPress={ask} />
 					<InkButton

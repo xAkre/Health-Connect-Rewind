@@ -7,6 +7,7 @@ import { ChapterRow } from "@/components/ChapterRow";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
+import { YearBoard } from "@/components/YearBoard";
 import { rewindYear } from "@/data/year";
 import { chapters } from "@/health/chapters";
 import { health } from "@/health/client";
@@ -56,6 +57,7 @@ export default function Gather() {
 					title="Nothing to"
 					accent="play back yet."
 					body="Health Connect has nothing from this year that Rewind can read. Check which apps write to it, or what you’ve shared."
+					art={<YearBoard year={year} empty />}
 				>
 					<InkButton
 						label="Open Health Connect"

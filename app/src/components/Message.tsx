@@ -9,13 +9,15 @@ type Props = {
 	title: string;
 	accent: string;
 	body: string;
+	art?: ReactNode;
 	children?: ReactNode;
 };
 
-export function Message({ kicker, title, accent, body, children }: Props) {
+export function Message({ kicker, title, accent, body, art, children }: Props) {
 	return (
 		<View style={styles.page}>
-			<View style={styles.copy}>
+			{art ? <View style={styles.art}>{art}</View> : null}
+			<View style={[styles.copy, !art && styles.fill]}>
 				<Animated.Text entering={rise(100)} style={type.kicker}>
 					{kicker}
 				</Animated.Text>
@@ -45,10 +47,17 @@ const styles = StyleSheet.create({
 	page: {
 		flex: 1,
 	},
-	copy: {
+	art: {
 		flex: 1,
+		paddingTop: 28,
+		paddingBottom: 36,
+	},
+	copy: {
 		justifyContent: "flex-end",
-		paddingBottom: 48,
+		paddingBottom: 40,
+	},
+	fill: {
+		flex: 1,
 	},
 	headline: {
 		marginTop: 14,
