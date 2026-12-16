@@ -44,6 +44,16 @@ export default function Gather() {
 
 	useOnForeground(look);
 
+	async function allowHistory() {
+		const access = await health.requestAccess().catch(() => null);
+
+		if (!access?.history) {
+			health.openSettings();
+		}
+
+		look();
+	}
+
 	const found = scan
 		? chapters.filter((chapter) => scan[chapter.id] === "found").length
 		: 0;
@@ -118,14 +128,13 @@ export default function Gather() {
 				{scan && !history ? (
 					<Animated.View entering={rise(900)} style={styles.history}>
 						<Text style={type.note}>
-							Rewind can only see your last 30 days. Allow your
-							full history in Health Connect to see the whole
-							year.
+							Rewind can only see your last 30 days. Allow past
+							data to see the whole year.
 						</Text>
 						<InkButton
-							label="Allow full history"
+							label="Allow past data"
 							variant="line"
-							onPress={health.openSettings}
+							onPress={allowHistory}
 						/>
 					</Animated.View>
 				) : null}
