@@ -37,7 +37,9 @@ export type Year = {
 		restingEnd: number;
 		restingMonthly: (number | null)[];
 		peak: { value: number; date: string; during: string };
-		lowest: { value: number; during: string };
+		lowest: { value: number; during: string; date?: string };
+		average?: number;
+		days?: number;
 	};
 	sleep: {
 		hours: number;

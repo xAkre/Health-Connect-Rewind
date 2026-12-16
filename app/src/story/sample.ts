@@ -130,7 +130,9 @@ export function sampleYear(): Year {
 			restingEnd: 58,
 			restingMonthly: [62, 62, 61, 61, 60, 60, 59, 59, 59, 58, 58, 58],
 			peak: { value: 182, date: "9 Jul", during: "a run" },
-			lowest: { value: 44, during: "sleep" },
+			lowest: { value: 44, during: "sleep", date: "12 Nov" },
+			average: 71,
+			days: 365,
 		},
 		sleep: {
 			hours: 2701,
