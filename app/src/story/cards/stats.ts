@@ -9,7 +9,6 @@ import { ink, tint } from "@/theme/ink";
 import { fmt } from "../motion";
 import { fill } from "../paint";
 import { type BuildContext, defineSlide, page } from "../slide";
-import { month } from "../slides/month";
 import { verdictFor } from "../slides/verdict";
 import { makeText, type Text, type TextStyle } from "../text";
 import type { Theme } from "../theme";
@@ -30,9 +29,7 @@ const BOX = { x: 24, top: 54, h: page.h - 54 - 59, w: page.w - 48 };
 
 type Bit = { text: string; kind: "fig" | "unit" | "time" | "to" };
 
-type Bar = { h: number; on: boolean };
-
-type Line = { label: string; date?: string; value: Bit[]; bars?: Bar[] };
+type Line = { label: string; date?: string; value: Bit[] };
 
 type Chapter = { ink: string; lines: Line[] };
 
@@ -53,7 +50,6 @@ type Row = {
 	no: Piece | null;
 	key: Run;
 	value: Run;
-	bars?: Bar[];
 	ink: string;
 	wrap: boolean;
 	lines: number;
@@ -125,26 +121,6 @@ function span(from: string, to: string) {
 	return ma && ma === mb ? `${da}–${db} ${ma}` : `${a} – ${b}`;
 }
 
-function busiest(d: Year): Line | null {
-	const s = d.steps;
-
-	if (month.skip?.(d) || !s.peak?.month) {
-		return null;
-	}
-
-	const monthly = (s.monthly ?? []).map((v) => (pos(v) ? v : 0));
-	const max = Math.max(0, ...monthly);
-	const at = Number.isInteger(s.peak.index)
-		? s.peak.index
-		: d.months.indexOf(s.peak.month);
-	const bars =
-		monthly.length === 12 && max > 0
-			? monthly.map((v, m) => ({ h: v / max, on: m === at }))
-			: undefined;
-
-	return { label: "Busiest month", value: [fig(s.peak.month)], bars };
-}
-
 function steps(d: Year): Draft {
 	const s = d.steps;
 	const total = pos(s.total) ? s.total : positive(s.daily ?? []);
@@ -170,7 +146,6 @@ function steps(d: Year): Draft {
 				date: s.best.date,
 				value: [fig(fmt(s.best.value))],
 			},
-			busiest(d),
 		],
 	};
 }
@@ -228,6 +203,9 @@ function sleep(d: Year): Draft {
 				value: [fig(fmt(hours)), unit(plural(hours, "hour", "hours"))],
 			},
 			night ? { label: "Average night", value: duration(night) } : null,
+			s.bedtime
+				? { label: "Usual bedtime", value: [fig(s.bedtime)] }
+				: null,
 		],
 	};
 }
@@ -440,10 +418,6 @@ function figuresOf(kit: Kit, bits: Bit[], color: string, s: number) {
 	);
 }
 
-function barsWidth(s: number) {
-	return 12 * 3.2 * s + 11 * 1.6 * s;
-}
-
 function rowOf(kit: Kit, line: Line, n: number, color: string, s: number) {
 	const gap = 7 * s;
 	const style = label(s);
@@ -469,7 +443,7 @@ function rowOf(kit: Kit, line: Line, n: number, color: string, s: number) {
 				})
 			: null;
 	const lead = GUT * s + key.w + 2 * gap + 14 * s;
-	const room = BOX.w - lead - (line.bars ? barsWidth(s) + gap : 0);
+	const room = BOX.w - lead;
 	let value = figuresOf(kit, line.value, color, s);
 	let lines = 1;
 	const wrap = value.w > room;
@@ -487,7 +461,7 @@ function rowOf(kit: Kit, line: Line, n: number, color: string, s: number) {
 		lines += 1;
 	}
 
-	return { no, key, value, bars: line.bars, ink: color, wrap, lines };
+	return { no, key, value, ink: color, wrap, lines };
 }
 
 function balanced(kit: Kit, type: string, style: TextStyle) {
@@ -709,40 +683,24 @@ function place(kit: Kit, f: Fit, grow: number): Scene {
 		at += pad;
 
 		const dots = Skia.PathBuilder.Make();
-		const faint = Skia.PathBuilder.Make();
-		const on = Skia.PathBuilder.Make();
 		const color = rows[0]?.ink ?? ink.black;
 
 		for (const r of rows) {
 			const base = at + drop;
 			const from = BOX.x + gut + r.key.w + gap;
 			const valueX = BOX.x + BOX.w - r.value.w;
-			let to = r.wrap ? BOX.x + BOX.w : valueX - gap;
+			const to = r.wrap ? BOX.x + BOX.w : valueX - gap;
 
 			if (r.no) {
-				texts.push({ t: r.no.t, x: BOX.x, y: base - r.no.pb });
+				texts.push({
+					t: r.no.t,
+					x: BOX.x,
+					y: base - r.no.pb,
+				});
 			}
 
 			put(r.key, BOX.x + gut, base);
 			put(r.value, valueX, r.wrap ? base + row : base);
-
-			if (r.bars) {
-				const w = barsWidth(s);
-				const bar = 3.2 * s;
-				const left = to - w;
-
-				r.bars.forEach((b, m) => {
-					const h = Math.max(0.1, b.h) * 11 * s;
-
-					(b.on ? on : faint).addRect({
-						x: left + m * 4.8 * s,
-						y: base - h,
-						width: bar,
-						height: h,
-					});
-				});
-				to = left - gap;
-			}
 
 			dotsAt(dots, from, to - from, base - 1);
 			at += r.lines * row;
@@ -750,8 +708,6 @@ function place(kit: Kit, f: Fit, grow: number): Scene {
 
 		at += pad;
 		shapes.push({ path: dots.detach(), paint: fill(tint(color, 0.5)) });
-		shapes.push({ path: faint.detach(), paint: fill(tint(color, 0.2)) });
-		shapes.push({ path: on.detach(), paint: fill(color) });
 	});
 
 	shapes.push({ path: hairs.detach(), paint: fill(kit.theme.line) });

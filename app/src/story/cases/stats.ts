@@ -174,7 +174,7 @@ export const statsCases: Case[] = [
 	{
 		key: "short",
 		label: "15 days",
-		note: "A record that began on 17 December: too few months for a busiest month, one month of resting heart rate (one figure, no change), three workouts.",
+		note: "A record that began on 17 December: one month of resting heart rate (one figure, no change), three workouts.",
 		apply(d) {
 			short(d);
 			judge(d);
