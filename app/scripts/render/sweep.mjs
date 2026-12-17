@@ -6,6 +6,8 @@ const usage = `usage: npm run sweep -- [<slide>...] [--step <seconds>] [--raw]
 
 Builds every slide for the sample year and every input case, then draws it
 every <step> seconds (default 0.25) from start to end, as the phone would.
+Builds and draws every share card as its share image for the sample year and
+every input case of every slide and card.
 Reports anything that throws, including paints the phone's Skia rejects.
 
 With --raw, the years come instead from synthetic Health Connect readings
@@ -32,6 +34,8 @@ const { buildSlide, drawPage, fit } = await import("../../src/story/frame.ts");
 const { clamp } = await import("../../src/story/motion.ts");
 const { durationOf } = await import("../../src/story/slide.ts");
 const { slides } = await import("../../src/story/slides/index.ts");
+const { cards } = await import("../../src/story/cards/index.ts");
+const { shareImage } = await import("../../src/story/share.ts");
 const { sampleYear } = await import("../../src/story/sample.ts");
 const { yearFrom } = await import("../../src/data/derive.ts");
 const { rawFixtures } = await import("./raw.mjs");
@@ -44,6 +48,9 @@ const canvas = surface.getCanvas();
 const chosen = positionals.length
 	? slides.filter((s) => positionals.includes(s.id))
 	: slides;
+const chosenCards = positionals.length
+	? cards.filter((c) => positionals.includes(c.id))
+	: cards;
 const failures = [];
 let frames = 0;
 
@@ -62,7 +69,7 @@ const years = values.raw
 if (years) {
 	for (const [name, data] of years) {
 		if (data) {
-			const shown = slides
+			const shown = [...slides, ...cards]
 				.filter((s) => !s.skip?.(data))
 				.map((s) => s.id);
 
@@ -137,7 +144,46 @@ for (const slide of chosen) {
 	}
 }
 
-console.log(`Drew ${frames} frames of ${chosen.length} slides.`);
+const everyCase = [
+	undefined,
+	...[...slides, ...cards].flatMap((s) => casesFor(s.id)),
+];
+let images = 0;
+
+for (const card of chosenCards) {
+	const inputs = years
+		? years.filter(([, data]) => data)
+		: everyCase.map((key) => [
+				key ?? "sample",
+				applyCase(sampleYear(), key),
+			]);
+
+	for (const [name, data] of inputs) {
+		const label = `${card.id} ${name}`;
+
+		try {
+			if (card.skip?.(data)) {
+				continue;
+			}
+
+			const image = shareImage(card, data, fonts, null, frame);
+
+			if (!image) {
+				failures.push(`${label}: no image`);
+				continue;
+			}
+
+			image.dispose();
+			images++;
+		} catch (error) {
+			failures.push(`${label}: ${error.message}`);
+		}
+	}
+}
+
+console.log(
+	`Drew ${frames} frames of ${chosen.length} slides and ${images} images of ${chosenCards.length} cards.`,
+);
 
 if (failures.length) {
 	console.log(failures.join("\n"));

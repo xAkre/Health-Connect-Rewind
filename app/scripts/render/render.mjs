@@ -10,7 +10,8 @@ const usage = `usage: npm run render -- <slide> <seconds...> [--case <slide.key>
 Draws a story slide headless, exactly as the app does, at each time given,
 and writes <out>/<slide>[-<case>]-<seconds>.png. "end" means the slide's last frame.
 The default size is the design page at 2x (780x1688), the same as the prototype's frames.
---raw draws the year derived from one of the synthetic readings in raw.mjs.`;
+--raw draws the year derived from one of the synthetic readings in raw.mjs.
+A share card (such as stats) is drawn as the image the share sheet makes.`;
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
@@ -37,6 +38,8 @@ const { buildSlide, drawPage, fit, grainPaint } = await import(
 const { clamp } = await import("../../src/story/motion.ts");
 const { durationOf } = await import("../../src/story/slide.ts");
 const { slides } = await import("../../src/story/slides/index.ts");
+const { cards } = await import("../../src/story/cards/index.ts");
+const { shareImage } = await import("../../src/story/share.ts");
 const { sampleYear } = await import("../../src/story/sample.ts");
 const { yearFrom } = await import("../../src/data/derive.ts");
 
@@ -51,8 +54,9 @@ const data = values.raw
 	: applyCase(sampleYear(), values.case);
 const list = slides.filter((s) => !s.skip?.(data));
 const index = list.findIndex((s) => s.id === id);
+const card = cards.find((c) => c.id === id);
 
-if (index < 0) {
+if (index < 0 && !card) {
 	const slide = slides.find((s) => s.id === id);
 	const reason = slide ? slide.skip?.(data) : "no such slide";
 
@@ -60,18 +64,13 @@ if (index < 0) {
 	process.exit(2);
 }
 
-const frame = fit(width, height);
-const density = frame.scale;
 const fonts = loadFonts(Skia);
-const built = buildSlide(list[index], data, fonts, density);
 const grainImage = Skia.Image.MakeImageFromEncoded(
 	Skia.Data.fromBytes(
 		new Uint8Array(readFileSync(join(root, "assets/grain.png"))),
 	),
 );
 const grain = grainImage ? grainPaint(grainImage) : null;
-const slide = list[index];
-const dur = durationOf(slide, data);
 const name = values.raw
 	? `${id}-${values.raw}`
 	: values.case
@@ -79,6 +78,30 @@ const name = values.raw
 		: id;
 
 mkdirSync(values.out, { recursive: true });
+
+if (card) {
+	const reason = card.skip?.(data);
+
+	if (reason) {
+		console.error(`${id}: not offered (${reason})`);
+		process.exit(2);
+	}
+
+	for (const time of times) {
+		const image = shareImage(card, data, fonts, grain, { width, height });
+		const file = join(values.out, `${name}-${time}.png`);
+
+		writeFileSync(file, image.encodeToBytes());
+		console.log(file);
+	}
+
+	process.exit(0);
+}
+
+const frame = fit(width, height);
+const built = buildSlide(list[index], data, fonts, frame.scale);
+const slide = list[index];
+const dur = durationOf(slide, data);
 
 for (const time of times) {
 	const t = time === "end" ? dur : Number(time);
