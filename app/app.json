@@ -60,7 +60,8 @@
 				}
 			],
 			"expo-sharing",
-			["expo-media-library", { "granularPermissions": [] }]
+			["expo-media-library", { "granularPermissions": [] }],
+			"./plugins/withReleaseSigning"
 		],
 		"scheme": "rewind",
 		"experiments": {
