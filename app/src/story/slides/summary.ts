@@ -154,7 +154,7 @@ const INNER: Pt[][] = [
 const CENTRE = ["M-16 58C-11 64 -6 67 0 67.5C6 67 11 64 16 58", "M0 184v5"];
 
 type Key =
-	"sleep" | "workouts" | "heart" | "water" | "calories" | "steps" | "streak";
+	"sleep" | "workouts" | "heart" | "water" | "calories" | "steps" | "active";
 
 type Side = "L" | "R";
 
@@ -190,7 +190,7 @@ const SPOT: Record<Key, Spot> = {
 		limb: [262, 460, 38, 48, 50, 59],
 		max: 23,
 	},
-	streak: { at: [24, 494], win: [575, 598], near: 598 },
+	active: { at: [24, 494], win: [575, 598], near: 598 },
 };
 
 const DRAWN: Record<Key, { side: Side; y: number; edge: number }> = {
@@ -200,7 +200,7 @@ const DRAWN: Record<Key, { side: Side; y: number; edge: number }> = {
 	water: { side: "L", y: 400, edge: 108 },
 	calories: { side: "L", y: 499, edge: 134 },
 	steps: { side: "R", y: 516, edge: 258 },
-	streak: { side: "L", y: 598, edge: 136 },
+	active: { side: "L", y: 598, edge: 136 },
 };
 
 const INKS: Record<Key, string> = {
@@ -210,7 +210,7 @@ const INKS: Record<Key, string> = {
 	water: ink.teal,
 	calories: ink.rust,
 	steps: ink.sepia,
-	streak: ink.black,
+	active: ink.black,
 };
 
 const MOVED: Record<string, string> = {
@@ -346,7 +346,6 @@ function figures(d: Year): Record<Key, number | null> {
 	const months = d.heart.restingMonthly.filter(
 		(v): v is number => v !== null && v > 0,
 	);
-	const st = d.streak;
 
 	return {
 		sleep:
@@ -363,7 +362,7 @@ function figures(d: Year): Record<Key, number | null> {
 		water: d.water.litres > 0 ? d.water.litres : null,
 		calories: d.energy.totalKcal > 0 ? d.energy.totalKcal : null,
 		steps,
-		streak: steps && st.days >= 1 && st.goalDays !== 0 ? st.days : null,
+		active: steps && d.steps.activeDays > 0 ? d.steps.activeDays : null,
 	};
 }
 
@@ -634,8 +633,6 @@ function callouts(d: Year): Callout[] {
 	const f = figures(d);
 	const top = d.workouts.top[0];
 	const moved = top ? MOVED[top.name.split(" ")[0].toLowerCase()] : undefined;
-	const goal = d.streak.goal || 8000;
-	const goalDays = d.streak.goalDays;
 	const list: Item[] = [];
 	const add = (key: Key, value: number, cap: string, sub = "") => {
 		list.push({ key, value, cap, sub, side: "R", y: 0, edge: 0 });
@@ -681,20 +678,8 @@ function callouts(d: Year): Callout[] {
 		);
 	}
 
-	if (f.streak) {
-		if (f.streak >= 2 || !(goalDays > 0)) {
-			add(
-				"streak",
-				f.streak,
-				plural(f.streak, "day in a row", "days in a row"),
-			);
-		} else {
-			add(
-				"streak",
-				goalDays,
-				`${plural(goalDays, "day", "days")} of ${fmt(goal)}+ steps`,
-			);
-		}
+	if (f.active) {
+		add("active", f.active, plural(f.active, "active day", "active days"));
 	}
 
 	if (list.length === 7) {
@@ -986,25 +971,6 @@ function ringOf(d: Year, calls: Callout[]) {
 		}
 	}
 
-	let bracket = "";
-	const st = d.streak;
-	const streak = callOf("streak");
-
-	if (
-		streak >= 0 &&
-		st.days >= 2 &&
-		Number.isFinite(st.fromIndex) &&
-		Number.isFinite(st.toIndex) &&
-		st.toIndex > st.fromIndex
-	) {
-		const a = st.fromIndex + 0.15;
-		const b = Math.min(n, st.toIndex + 0.85);
-		const [bx, by] = xy(b, r + 16.5);
-		const rad = r + 16.5;
-
-		bracket = `${seg(a, r + 13.5, r + 16.5)}A${rad} ${rad} 0 ${b - a > n / 2 ? 1 : 0} 1 ${bx} ${by}${seg(b, r + 16.5, r + 13.5).replace(/^M[^L]*/, "")}`;
-	}
-
 	const bounds = starts.map((s0) => seg(s0, r - 7, r + 14)).join("");
 
 	return {
@@ -1016,11 +982,9 @@ function ringOf(d: Year, calls: Callout[]) {
 		peak,
 		dot,
 		dayOne: xy(first + 0.5, r + 16.5),
-		bracket,
 		bounds,
 		frac: (last + 1) / n,
 		steps,
-		streak,
 	};
 }
 
@@ -1418,7 +1382,6 @@ function makeScene({ data, fonts, theme, density }: BuildContext) {
 	const tickDays = svg(ring.days);
 	const tickHits = svg(ring.hits);
 	const peak = ring.peak ? svg(ring.peak) : null;
-	const bracket = ring.bracket ? svg(ring.bracket) : null;
 
 	const hh = {
 		x: W / 2 - (your.w + yearW + 8) / 2 - 4,
@@ -1440,7 +1403,6 @@ function makeScene({ data, fonts, theme, density }: BuildContext) {
 		capT,
 		...calls.map((c) => c.open + Math.max(0.25, c.draw)),
 		ring.steps >= 0 ? CALLS + ring.steps * EVERY + 1 : 0,
-		ring.streak >= 0 ? CALLS + ring.streak * EVERY + 1.2 : 0,
 	);
 
 	return {
@@ -1459,9 +1421,6 @@ function makeScene({ data, fonts, theme, density }: BuildContext) {
 		ticks: ticksImage(tickDays, tickHits, ring.dot, theme.fg, density),
 		peak,
 		peakAt: ring.steps >= 0 ? CALLS + ring.steps * EVERY : 0,
-		bracket,
-		bracketLen: bracket ? lengthOf(bracket) : 0,
-		bracketAt: ring.streak >= 0 ? CALLS + ring.streak * EVERY : 0,
 		hh,
 		vh,
 		vFoot: vTop + 18,
@@ -1512,7 +1471,6 @@ function makeScene({ data, fonts, theme, density }: BuildContext) {
 				return p;
 			})(),
 			peak: butt(theme.fg, 0.8, 0.3),
-			bracket: butt(theme.fg, 0.6, 0.45),
 			hand: handPaint,
 			handDot: fill(theme.fg),
 			hole: hole(0),
@@ -1687,16 +1645,6 @@ function drawRing(canvas: SkCanvas, t: number, s: Base) {
 			P.peak.setAlphaf(0.3 * a);
 			canvas.drawPath(s.peak, P.peak);
 		}
-	}
-
-	if (s.bracket) {
-		dashed(
-			canvas,
-			s.bracket,
-			s.bracketLen,
-			settle(phase(t, s.bracketAt + 0.3, 0.9)),
-			P.bracket,
-		);
 	}
 
 	const hand = cssEase(phase(t, 0, 0.25));
