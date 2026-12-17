@@ -64,6 +64,19 @@ export function buildChrome(
 	};
 }
 
+export function drawBrand(canvas: SkCanvas, c: Chrome) {
+	"worklet";
+
+	canvas.save();
+	canvas.translate(brand.x, c.glyphY);
+	canvas.scale(brand.glyph / 100, brand.glyph / 100);
+	canvas.drawPath(c.glyph, c.glyphFill);
+	canvas.drawPath(c.glyph, c.glyphEdge);
+	canvas.restore();
+	c.word.p.paint(canvas, brand.x + brand.glyph + brand.gap, c.wordY);
+	c.year.p.paint(canvas, brand.right - c.year.w, c.yearY);
+}
+
 export function drawChrome(
 	canvas: SkCanvas,
 	c: Chrome,
@@ -96,12 +109,5 @@ export function drawChrome(
 		}
 	}
 
-	canvas.save();
-	canvas.translate(brand.x, c.glyphY);
-	canvas.scale(brand.glyph / 100, brand.glyph / 100);
-	canvas.drawPath(c.glyph, c.glyphFill);
-	canvas.drawPath(c.glyph, c.glyphEdge);
-	canvas.restore();
-	c.word.p.paint(canvas, brand.x + brand.glyph + brand.gap, c.wordY);
-	c.year.p.paint(canvas, brand.right - c.year.w, c.yearY);
+	drawBrand(canvas, c);
 }

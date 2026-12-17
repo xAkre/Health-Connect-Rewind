@@ -22,6 +22,8 @@ import {
 	withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { ShareButton } from "@/components/ShareButton";
+import { ShareSheet } from "@/components/ShareSheet";
 import { useScenes } from "@/hooks/useScenes";
 import { useStoryFonts } from "@/story/fonts";
 import { type Built, drawPage, fit, grainPaint } from "@/story/frame";
@@ -29,6 +31,7 @@ import { clamp } from "@/story/motion";
 import { fill } from "@/story/paint";
 import { durationOf, page, type Slide } from "@/story/slide";
 import { slides } from "@/story/slides";
+import { themeFor } from "@/story/theme";
 import { WARM, warmAt, warmFrame, warmSurface } from "@/story/warm";
 import type { Year } from "@/story/year";
 import { paper } from "@/theme/ink";
@@ -157,6 +160,25 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const slide = list[index];
 	const draw = slide?.draw;
 	const count = list.length;
+	const [sharing, setSharing] = useState(false);
+	const theme = useMemo(
+		() => (slide ? themeFor(slide.ink, slide.theme) : null),
+		[slide],
+	);
+	const pages = useMemo(
+		() => (index === list.length - 1 ? list : slide ? [slide] : []),
+		[list, index, slide],
+	);
+
+	const openShare = useCallback(() => {
+		paused.value = true;
+		setSharing(true);
+	}, [paused]);
+
+	const closeShare = useCallback(() => {
+		paused.value = false;
+		setSharing(false);
+	}, [paused]);
 	const following = list[index + 1];
 	const followingDraw = following?.draw;
 	const followingDur = following ? durationOf(following, data) : 0;
@@ -331,12 +353,45 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 					paused.value = false;
 				}}
 			/>
+			{theme && !frozen ? (
+				<View
+					pointerEvents="box-none"
+					style={[
+						styles.share,
+						{ top: frame.y + SHARE_TOP * frame.scale },
+					]}
+				>
+					<ShareButton
+						theme={theme}
+						scale={frame.scale}
+						onPress={openShare}
+					/>
+				</View>
+			) : null}
+			{sharing && fonts ? (
+				<ShareSheet
+					pages={pages}
+					start={pages.length - 1}
+					data={data}
+					fonts={fonts}
+					grain={grain}
+					onClose={closeShare}
+				/>
+			) : null}
 		</View>
 	);
 }
 
+const SHARE_TOP = page.h - 28 - 42;
+
 const styles = StyleSheet.create({
 	fill: {
 		flex: 1,
+	},
+	share: {
+		position: "absolute",
+		left: 0,
+		right: 0,
+		alignItems: "center",
 	},
 });
