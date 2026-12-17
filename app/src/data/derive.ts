@@ -1,5 +1,5 @@
 import { verdictFor } from "@/story/slides/verdict";
-import type { DayWorkout, Workout, Year } from "@/story/year";
+import type { Best, DayWorkout, Records, Workout, Year } from "@/story/year";
 import { duringPhrase, exerciseOf } from "./exercise";
 import {
 	type Calendar,
@@ -52,6 +52,7 @@ type Session = {
 	end: number;
 	minutes: number;
 	km: number;
+	kcal: number;
 	name: string;
 	kind: string;
 	distance: boolean;
@@ -157,6 +158,7 @@ function sessionsOf(ctx: Context, raw: Raw): Session[] {
 			end: record.end,
 			minutes,
 			km: record.km,
+			kcal: record.kcal,
 			name: exercise.name,
 			kind: exercise.kind,
 			distance: !!exercise.distance,
@@ -485,6 +487,80 @@ function workoutsOf(ctx: Context, sessions: Session[]): Year["workouts"] {
 	};
 }
 
+function climb(
+	ctx: Context,
+	list: Session[],
+	value: (s: Session) => number,
+	kind: boolean,
+) {
+	const marks: Best[] = [];
+	let top = 0;
+
+	for (const s of [...list].sort((a, b) => a.start - b.start)) {
+		const v = value(s);
+
+		if (v > top) {
+			top = v;
+			marks.push({
+				date: ctx.label(s.day),
+				value: v,
+				...(kind && s.kind !== "workout" ? { kind: s.kind } : {}),
+			});
+		}
+	}
+
+	return marks;
+}
+
+function recordsOf(ctx: Context, sessions: Session[]): Records {
+	if (sessions.length < 2) {
+		return {};
+	}
+
+	const names = new Set(sessions.map((s) => s.name));
+	const only = names.size === 1 ? { type: sessions[0].name } : {};
+	const groups = new Map<string, Session[]>();
+
+	for (const s of sessions) {
+		if (s.distance && s.km > 0) {
+			groups.set(s.name, [...(groups.get(s.name) ?? []), s]);
+		}
+	}
+
+	const minutes = (list: Session[]) => sum(list.map((s) => s.minutes));
+	const main = [...groups.values()].sort(
+		(a, b) => b.length - a.length || minutes(b) - minutes(a),
+	)[0];
+	const burns = sessions.filter((s) => s.kcal >= 1);
+	const records: Records = {
+		duration: {
+			...only,
+			marks: climb(ctx, sessions, (s) => Math.round(s.minutes), true),
+		},
+	};
+
+	if (main && main.length >= 2) {
+		records.distance = {
+			type: main[0].name,
+			marks: climb(
+				ctx,
+				main,
+				(s) => Math.round(s.km * 1000) / 1000,
+				false,
+			),
+		};
+	}
+
+	if (burns.length >= 2) {
+		records.calories = {
+			...only,
+			marks: climb(ctx, burns, (s) => Math.round(s.kcal), true),
+		};
+	}
+
+	return records;
+}
+
 function basalOf(kcal: number[]) {
 	const sorted = kcal.filter((v) => v > 0).sort((a, b) => a - b);
 	const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
@@ -551,6 +627,7 @@ export function yearFrom(raw: Raw): Year {
 		workouts: workoutsOf(ctx, sessions),
 		energy: energyOf(ctx, raw, sessions),
 		verdict: { type: "", traits: [], reason: "" },
+		records: recordsOf(ctx, sessions),
 	};
 	const verdict = verdictFor(year);
 

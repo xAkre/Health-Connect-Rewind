@@ -10,6 +10,16 @@ export type Workout = {
 
 export type DayWorkout = { kind: string; minutes: number };
 
+export type Best = { date: string; value: number; kind?: string };
+
+export type Progression = { type?: string; marks: Best[] };
+
+export type Records = {
+	distance?: Progression;
+	duration?: Progression;
+	calories?: Progression;
+};
+
 export type Year = {
 	year: number;
 	months: string[];
@@ -103,4 +113,5 @@ export type Year = {
 		traits: string[];
 		reason: string;
 	};
+	records?: Records;
 };
