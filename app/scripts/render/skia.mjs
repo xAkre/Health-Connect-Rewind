@@ -1,6 +1,7 @@
 import CanvasKitInit from "canvaskit-wasm/bin/full/canvaskit.js";
 import { JsiSkCanvas } from "../../node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkCanvas.js";
 import { JsiSkApi } from "../../node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkia.js";
+import { JsiSkParagraphBuilder } from "../../node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkParagraphBuilder.js";
 
 export * from "../../node_modules/@shopify/react-native-skia/lib/module/skia/types/index.js";
 
@@ -39,6 +40,16 @@ for (const [name, rule] of Object.entries(paints)) {
 		return original.apply(this, args);
 	};
 }
+
+const build = JsiSkParagraphBuilder.prototype.build;
+
+JsiSkParagraphBuilder.prototype.build = function () {
+	const paragraph = build.call(this);
+
+	this.dispose();
+
+	return paragraph;
+};
 
 export async function initSkia() {
 	const kit = await CanvasKitInit();
