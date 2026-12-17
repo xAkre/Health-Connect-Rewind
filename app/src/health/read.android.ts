@@ -1,11 +1,19 @@
 import {
 	type AggregateResultRecordType,
+	aggregateGroupByDuration,
 	aggregateGroupByPeriod,
 	aggregateRecord,
 	type RecordType,
 	readRecords,
 	SleepStageType,
 } from "react-native-health-connect";
+import {
+	type Hour,
+	NEAR,
+	type Sample,
+	timeAverage,
+	trusted,
+} from "@/data/heart";
 import {
 	daysIn,
 	type ExerciseRecord,
@@ -221,28 +229,6 @@ function daysSoFar(year: number) {
 	return Math.min(daysIn(year), localDay(year, yearEnd(year) - 1) + 1);
 }
 
-async function heartBetween(start: number, end: number) {
-	try {
-		const result = await aggregateRecord({
-			recordType: "HeartRate",
-			timeRangeFilter: between(start, end),
-		});
-
-		return {
-			average: num(result.BPM_AVG),
-			min: num(result.BPM_MIN),
-			max: num(result.BPM_MAX),
-			count: num(result.MEASUREMENTS_COUNT),
-		};
-	} catch {
-		return null;
-	}
-}
-
-type HeartSpan = NonNullable<Awaited<ReturnType<typeof heartBetween>>>;
-
-type Spans = (start: number, end: number) => Promise<HeartSpan | null>;
-
 type Note = (label: string) => void;
 
 const months = [
@@ -266,111 +252,120 @@ function dayName(year: number, i: number) {
 	return `${date.getDate()} ${months[date.getMonth()]}`;
 }
 
-function spanName(year: number, from: number, to: number) {
-	if (from === to) {
-		return dayName(year, from);
+const HOUR = 3_600_000;
+const CHECKS = 8;
+
+async function hourly(start: number, end: number) {
+	try {
+		const result = await aggregateGroupByDuration({
+			recordType: "HeartRate",
+			timeRangeFilter: between(start, end),
+			timeRangeSlicer: { duration: "HOURS", length: 1 },
+		});
+
+		return result as unknown as Bucket[];
+	} catch {
+		return [];
 	}
-
-	const a = new Date(year, 0, 1 + from);
-	const b = new Date(year, 0, 1 + to);
-
-	if (a.getMonth() === b.getMonth()) {
-		return `${a.getDate()}–${b.getDate()} ${months[b.getMonth()]}`;
-	}
-
-	return `${dayName(year, from)} – ${dayName(year, to)}`;
 }
 
-function sharedSpans(): Spans {
-	const known = new Map<string, Promise<HeartSpan | null>>();
-
-	return (start, end) => {
-		const key = `${start}:${end}`;
-		let span = known.get(key);
-
-		if (!span) {
-			span = heartBetween(start, end);
-			known.set(key, span);
-		}
-
-		return span;
-	};
-}
-
-async function findDay(
-	year: number,
-	days: number,
-	spans: Spans,
-	holds: (span: HeartSpan) => boolean,
-	note: Note,
-) {
-	let lo = 0;
-	let hi = days;
-
-	while (hi - lo > 1) {
-		const mid = Math.floor((lo + hi) / 2);
-		note(spanName(year, lo, mid - 1));
-		const left = await spans(dayStart(year, lo), dayStart(year, mid));
-
-		if (left && left.count > 0 && holds(left)) {
-			hi = mid;
-		} else {
-			lo = mid;
-		}
-	}
-
-	return lo;
-}
-
-async function sampleTime(year: number, day: number, bpm: number, note: Note) {
-	note(dayName(year, day));
+async function samplesNear(start: number): Promise<Sample[]> {
 	const records = await readAll(
 		"HeartRate",
-		between(dayStart(year, day), dayStart(year, day + 1)),
+		between(start - NEAR, start + HOUR + NEAR),
 	);
 
-	for (const record of records) {
-		for (const sample of record.samples ?? []) {
-			if (sample.beatsPerMinute === bpm) {
-				return Date.parse(sample.time);
+	return records.flatMap((record) =>
+		(record.samples ?? []).map((sample) => ({
+			time: Date.parse(sample.time),
+			bpm: sample.beatsPerMinute,
+		})),
+	);
+}
+
+async function bestOf(
+	year: number,
+	hours: Hour[],
+	highest: boolean,
+	note: Note,
+) {
+	const value = (hour: Hour) => (highest ? hour.max : hour.min);
+	const beats = (a: number, b: number) => (highest ? a > b : a < b);
+	const order = [...hours].sort((a, b) =>
+		highest ? b.max - a.max : a.min - b.min,
+	);
+	let best: Sample | null = null;
+
+	for (const hour of order.slice(0, CHECKS)) {
+		if (best && !beats(value(hour), best.bpm)) {
+			break;
+		}
+
+		note(dayName(year, localDay(year, hour.start)));
+		const samples = await samplesNear(hour.start).catch(() => []);
+		const found = trusted(samples, hour.start, hour.start + HOUR, highest);
+
+		if (found && (!best || beats(found.bpm, best.bpm))) {
+			best = found;
+		}
+	}
+
+	if (best || !order.length) {
+		return best;
+	}
+
+	return { time: order[0].start, bpm: value(order[0]) };
+}
+
+async function heartOf(year: number, heart: Raw["heart"], note: Note) {
+	const end = yearEnd(year);
+	const hours: Hour[] = [];
+
+	for (let m = 0; m < 12; m++) {
+		const start = new Date(year, m, 1).getTime();
+
+		if (start >= end) {
+			break;
+		}
+
+		note(months[m]);
+		const stop = Math.min(end, new Date(year, m + 1, 1).getTime());
+
+		for (const bucket of await hourly(start, stop)) {
+			if (num(bucket.result.MEASUREMENTS_COUNT) > 0) {
+				hours.push({
+					start: Date.parse(bucket.startTime),
+					average: num(bucket.result.BPM_AVG),
+					max: num(bucket.result.BPM_MAX),
+					min: num(bucket.result.BPM_MIN),
+				});
 			}
 		}
 	}
 
-	return null;
-}
-
-async function heartOf(year: number, heart: Raw["heart"], note: Note) {
-	const days = daysSoFar(year);
-	note(spanName(year, 0, days - 1));
-	const total = await heartBetween(dayStart(year, 0), yearEnd(year));
-
-	if (!total?.count) {
+	if (!hours.length) {
 		return;
 	}
 
-	heart.average = total.average;
-	heart.max = total.max;
-	heart.min = total.min;
+	heart.average = timeAverage(hours);
+	const peak = await bestOf(year, hours, true, (label) =>
+		note(`peak ${label}`),
+	);
+	const low = await bestOf(year, hours, false, (label) =>
+		note(`low ${label}`),
+	);
 
-	const spans = sharedSpans();
-	const peak = (label: string) => note(`peak ${label}`);
-	const low = (label: string) => note(`low ${label}`);
-	const [peakDay, lowDay] = await Promise.all([
-		findDay(year, days, spans, (span) => span.max >= total.max, peak),
-		findDay(year, days, spans, (span) => span.min <= total.min, low),
-	]);
+	if (peak) {
+		heart.max = peak.bpm;
+		heart.peakDay = localDay(year, peak.time);
+		heart.peakAt = peak.time;
+	}
 
-	heart.peakDay = peakDay;
-	heart.lowDay = lowDay;
-
-	const [peakAt, lowAt] = await Promise.all([
-		sampleTime(year, peakDay, total.max, peak),
-		sampleTime(year, lowDay, total.min, low),
-	]);
-
-	heart.peakAt = peakAt;
-	heart.lowAt = lowAt;
+	if (low) {
+		heart.min = low.bpm;
+		heart.lowDay = localDay(year, low.time);
+		heart.lowAt = low.time;
+	}
 }
 
 function topDays(values: number[], count: number, lowest = false) {
