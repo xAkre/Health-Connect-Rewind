@@ -77,6 +77,7 @@ const B = {
 	x4: T.spotOut,
 	b5: T.total + 0.95,
 	b6: T.total + 1.35,
+	b6n: T.total + 1.6,
 	b7: T.total + 1.7,
 };
 
@@ -89,6 +90,7 @@ const TOTAL = safe.top + 401;
 const CELL = 112;
 const UNIT_TOP = TOTAL + CELL + 6;
 const DAYS_TOP = UNIT_TOP + 34 + 34;
+const NIGHT_TOP = DAYS_TOP + 28;
 const FADE = { top: [58, 78], low: [452, 470] };
 const BAND = D.R + 4;
 const CHUNK = 24;
@@ -1212,15 +1214,24 @@ function build({ data, fonts, theme, density }: BuildContext) {
 	};
 	const space =
 		makeText(fonts, "x x", plain).w - 2 * makeText(fonts, "x", plain).w;
-	const tail = n < 0.9 * yearDays ? `in ${plural(n, "night")}.` : ".";
+	const avg = sleep.avgNight ?? "";
+	const end = avg ? "," : ".";
+	const tail = n < 0.9 * yearDays ? `in ${plural(n, "night")}${end}` : end;
 	const pieces = [
 		{ t: makeText(fonts, "That's", plain), gap: space },
 		{
 			t: makeText(fonts, plural(full, "full day", "full days"), bold),
-			gap: tail === "." ? 0 : space,
+			gap: tail === end ? 0 : space,
 		},
 		{ t: makeText(fonts, tail, plain), gap: 0 },
 	];
+	const nightPieces = avg
+		? [
+				{ t: makeText(fonts, "about", plain), gap: space },
+				{ t: makeText(fonts, avg, bold), gap: space },
+				{ t: makeText(fonts, "a night.", plain), gap: 0 },
+			]
+		: [];
 	const baseOf = (t: Text) => t.p.getLineMetrics()[0]?.baseline ?? t.h;
 	const daysBase = Math.max(...pieces.map((p) => baseOf(p.t)));
 	const daysW = pieces.reduce((a, p) => a + p.t.w + p.gap, 0);
@@ -1229,6 +1240,15 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		const at = { t: p.t, x: dx, y: DAYS_TOP + daysBase - baseOf(p.t) };
 
 		dx += p.t.w + p.gap;
+
+		return at;
+	});
+	const nightW = nightPieces.reduce((a, p) => a + p.t.w + p.gap, 0);
+	let nx = CX - nightW / 2;
+	const perNight = nightPieces.map((p) => {
+		const at = { t: p.t, x: nx, y: NIGHT_TOP + daysBase - baseOf(p.t) };
+
+		nx += p.t.w + p.gap;
 
 		return at;
 	});
@@ -1292,6 +1312,19 @@ function build({ data, fonts, theme, density }: BuildContext) {
 			box: [CX - daysW / 2, DAYS_TOP, CX + daysW / 2, DAYS_TOP + 25.2],
 			pad: 12,
 		},
+		...(nightW
+			? [
+					{
+						box: [
+							CX - nightW / 2,
+							NIGHT_TOP,
+							CX + nightW / 2,
+							NIGHT_TOP + 25.2,
+						] as Hole["box"],
+						pad: 12,
+					},
+				]
+			: []),
 		{
 			box: [
 				CX - Math.max(eyebrow.w, 150) / 2,
@@ -1474,6 +1507,8 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		unit,
 		days,
 		daysW,
+		perNight,
+		nightW,
 		note: { t: word, x: note.x, y: note.y, w: word.w },
 		arrow,
 		arrowLen,
@@ -2341,6 +2376,30 @@ function drawTotal(canvas: SkCanvas, t: number, s: Scene) {
 				x: CX - s.daysW / 2 - 10,
 				y: DAYS_TOP - 10 + dy,
 				width: s.daysW + 20,
+				height: 50,
+			},
+		);
+	}
+
+	const nd = settle(clamp((t - B.b6n) / 0.8));
+
+	if (nd > 0 && s.perNight.length) {
+		const ny = 6 * (1 - nd);
+
+		faded(
+			canvas,
+			nd,
+			() => {
+				for (let i = 0; i < s.perNight.length; i++) {
+					const p = s.perNight[i];
+
+					p.t.p.paint(canvas, p.x, p.y + ny);
+				}
+			},
+			{
+				x: CX - s.nightW / 2 - 10,
+				y: NIGHT_TOP - 10 + ny,
+				width: s.nightW + 20,
 				height: 50,
 			},
 		);
