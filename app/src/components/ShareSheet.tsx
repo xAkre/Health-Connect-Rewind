@@ -51,14 +51,14 @@ export function ShareSheet({
 	const insets = useSafeAreaInsets();
 	const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 	const [at, setAt] = useState(start);
-	const [images, setImages] = useState<(SkImage | null)[]>(() =>
-		pages.map(() => null),
+	const [images, setImages] = useState<(SkImage | null | undefined)[]>(() =>
+		pages.map(() => undefined),
 	);
 	const [busy, setBusy] = useState(false);
 
 	useEffect(() => {
 		const wanted = [at, at + 1, at - 1].find(
-			(i) => i >= 0 && i < pages.length && !images[i],
+			(i) => i >= 0 && i < pages.length && images[i] === undefined,
 		);
 
 		if (wanted === undefined) {

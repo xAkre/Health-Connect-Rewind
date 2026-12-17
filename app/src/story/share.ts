@@ -26,7 +26,7 @@ export function shareImage(
 	size = STORY,
 ): SkImage | null {
 	const frame = fit(size.width, size.height);
-	const surface = Skia.Surface.MakeOffscreen(size.width, size.height);
+	const surface = Skia.Surface.Make(size.width, size.height);
 
 	if (!surface) {
 		return null;
@@ -59,5 +59,5 @@ export function shareImage(
 	canvas.restore();
 	surface.flush();
 
-	return surface.makeImageSnapshot().makeNonTextureImage();
+	return surface.makeImageSnapshot();
 }
