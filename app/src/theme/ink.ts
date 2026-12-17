@@ -12,6 +12,7 @@ export const ink = {
 	teal: "#1F4E4A",
 	forest: "#2F4A2A",
 	rust: "#9A4419",
+	ochre: "#735410",
 };
 
 export type Ink = keyof typeof ink;

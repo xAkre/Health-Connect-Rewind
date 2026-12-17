@@ -3,6 +3,7 @@ import { energy } from "./energy";
 import { heart } from "./heart";
 import { intro } from "./intro";
 import { month } from "./month";
+import { records } from "./records";
 import { sleep } from "./sleep";
 import { steps } from "./steps";
 import { streak } from "./streak";
@@ -20,6 +21,7 @@ export const slides: Slide[] = [
 	water,
 	streak,
 	workouts,
+	records,
 	energy,
 	verdict,
 	summary,

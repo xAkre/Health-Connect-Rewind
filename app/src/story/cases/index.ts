@@ -3,6 +3,7 @@ import { energyCases } from "./energy";
 import { heartCases } from "./heart";
 import { introCases } from "./intro";
 import { monthCases } from "./month";
+import { recordsCases } from "./records";
 import { sleepCases } from "./sleep";
 import { stepsCases } from "./steps";
 import { streakCases } from "./streak";
@@ -21,6 +22,7 @@ const cases: Record<string, Case[]> = {
 	water: waterCases,
 	streak: streakCases,
 	workouts: workoutsCases,
+	records: recordsCases,
 	energy: energyCases,
 	verdict: verdictCases,
 	summary: summaryCases,
