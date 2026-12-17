@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
-import { ReadingList } from "@/components/ReadingList";
 import { StoryPlayer } from "@/components/StoryPlayer";
 import { rewindYear } from "@/data/year";
 import { useYearData } from "@/hooks/useYearData";
@@ -51,22 +50,7 @@ export default function Story() {
 	}
 
 	if (!data) {
-		return (
-			<Paper>
-				<Message
-					kicker={`Your ${year}`}
-					title="Reading"
-					accent="your year."
-					body={
-						real.done.length >= 6
-							? "Heart rate and calories take Health Connect the longest, up to a minute."
-							: "Gathering a year of readings from Health Connect."
-					}
-				>
-					<ReadingList done={real.done} />
-				</Message>
-			</Paper>
-		);
+		return <Paper>{null}</Paper>;
 	}
 
 	return (

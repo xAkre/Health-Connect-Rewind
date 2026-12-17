@@ -7,22 +7,35 @@ import { ChapterRow } from "@/components/ChapterRow";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
+import { Rewinding } from "@/components/Rewinding";
 import { YearBoard } from "@/components/YearBoard";
-import { loadYear } from "@/data/load";
+import type { Part } from "@/data/raw";
 import { rewindYear } from "@/data/year";
-import { chapters } from "@/health/chapters";
+import { type ChapterId, chapters } from "@/health/chapters";
 import { health } from "@/health/client";
 import type { Presence, Scan } from "@/health/types";
 import { useOnForeground } from "@/hooks/useOnForeground";
+import { useYearData } from "@/hooks/useYearData";
 import { muted } from "@/theme/ink";
 import { rise } from "@/theme/motion";
 import { type } from "@/theme/type";
 
 const labels: Record<Presence, string> = {
-	found: "found",
+	found: "reading",
 	empty: "nothing logged",
 	blocked: "not shared",
 };
+
+const parts: Record<ChapterId, Part[]> = {
+	steps: ["steps", "distance"],
+	sleep: ["sleep"],
+	heart: ["resting", "heart"],
+	water: ["water"],
+	workouts: ["workouts"],
+	energy: ["calories"],
+};
+
+const slow: ChapterId[] = ["heart", "energy"];
 
 export default function Gather() {
 	const year = rewindYear();
@@ -37,10 +50,6 @@ export default function Gather() {
 
 		setScan(result);
 		setHistory(access.history);
-
-		if (Object.values(result).includes("found")) {
-			loadYear(year, true);
-		}
 	}, [year]);
 
 	useEffect(() => {
@@ -62,6 +71,17 @@ export default function Gather() {
 	const found = scan
 		? chapters.filter((chapter) => scan[chapter.id] === "found").length
 		: 0;
+	const load = useYearData(year, found > 0, true);
+	const isRead = (id: ChapterId) =>
+		parts[id].every((part) => load.done.includes(part));
+	const reading = chapters.filter(
+		(chapter) => scan?.[chapter.id] === "found" && !isRead(chapter.id),
+	);
+	const ready = !!load.data;
+	const waitingOnSlow =
+		!ready &&
+		reading.length > 0 &&
+		reading.every((chapter) => slow.includes(chapter.id));
 
 	if (scan && found === 0) {
 		return (
@@ -106,23 +126,41 @@ export default function Gather() {
 					Your {year},{"\n"}
 					<Text style={type.headlineItalic}>in chapters.</Text>
 				</Animated.Text>
+				<Animated.View entering={rise(300)}>
+					<Rewinding
+						year={year}
+						running={!!scan && !ready && !load.error}
+						done={
+							load.error
+								? "Couldn’t read everything"
+								: ready
+									? "Ready to play"
+									: "Looking"
+						}
+					/>
+				</Animated.View>
 				<View style={styles.list}>
 					{chapters.map((chapter, index) => {
 						const presence = scan?.[chapter.id];
+						const found = presence === "found";
+						const read = found && isRead(chapter.id);
 
 						return (
 							<ChapterRow
 								key={`${chapter.id}-${presence ?? "looking"}`}
 								name={chapter.name}
 								color={chapter.ink}
-								detail={presence ? labels[presence] : "looking"}
-								detailColor={
-									presence === "found" ? chapter.ink : muted
+								detail={
+									read
+										? "ready"
+										: presence
+											? labels[presence]
+											: "looking"
 								}
-								dim={
-									presence !== undefined &&
-									presence !== "found"
-								}
+								detailColor={read ? chapter.ink : muted}
+								dim={presence !== undefined && !found}
+								reading={found && !read && !load.error}
+								ready={read}
 								delay={
 									presence ? index * 120 : 360 + index * 70
 								}
@@ -130,6 +168,23 @@ export default function Gather() {
 						);
 					})}
 				</View>
+				{waitingOnSlow ? (
+					<Animated.Text
+						entering={rise(0)}
+						style={[type.note, styles.slow]}
+					>
+						Heart rate and calories take Health Connect the longest,
+						up to a minute.
+					</Animated.Text>
+				) : null}
+				{load.error ? (
+					<Animated.Text
+						entering={rise(0)}
+						style={[type.note, styles.slow]}
+					>
+						{load.error}
+					</Animated.Text>
+				) : null}
 				{scan && !history ? (
 					<Animated.View entering={rise(900)} style={styles.history}>
 						<Text style={type.note}>
@@ -145,11 +200,15 @@ export default function Gather() {
 				) : null}
 			</ScrollView>
 			<Animated.View entering={rise(1000)} style={styles.foot}>
-				<InkButton
-					label={`Play your ${year}`}
-					busy={!scan}
-					onPress={() => router.push("/story")}
-				/>
+				{load.error ? (
+					<InkButton label="Try again" onPress={load.retry} />
+				) : (
+					<InkButton
+						label={`Play your ${year}`}
+						busy={!ready}
+						onPress={() => router.push("/story")}
+					/>
+				)}
 			</Animated.View>
 		</Paper>
 	);
@@ -167,7 +226,10 @@ const styles = StyleSheet.create({
 		marginTop: 14,
 	},
 	list: {
-		marginTop: 28,
+		marginTop: 20,
+	},
+	slow: {
+		marginTop: 18,
 	},
 	history: {
 		marginTop: 24,

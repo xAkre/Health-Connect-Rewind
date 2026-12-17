@@ -15,7 +15,7 @@ function message(error: unknown) {
 	return error instanceof Error ? error.message : String(error);
 }
 
-export function useYearData(year: number, enabled: boolean) {
+export function useYearData(year: number, enabled: boolean, fresh = false) {
 	const [state, setState] = useState<State>(empty);
 	const [attempt, setAttempt] = useState(0);
 
@@ -25,7 +25,7 @@ export function useYearData(year: number, enabled: boolean) {
 		}
 
 		let live = true;
-		const load = loadYear(year, attempt > 0);
+		const load = loadYear(year, fresh || attempt > 0);
 		const stop = load.listen(() => {
 			if (live) {
 				setState((s) => ({ ...s, done: load.done() }));
@@ -50,7 +50,7 @@ export function useYearData(year: number, enabled: boolean) {
 			live = false;
 			stop();
 		};
-	}, [year, enabled, attempt]);
+	}, [year, enabled, fresh, attempt]);
 
 	const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
