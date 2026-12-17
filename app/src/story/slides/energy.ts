@@ -335,13 +335,17 @@ function model(data: Year) {
 	const segs = reason(data, best, peak, date);
 
 	const activeSum = EN.activeMonthly.reduce((a, b) => a + b, 0);
-	const typical =
-		(activeSum * 1000) / Math.max(1, recorded.filter(Boolean).length);
-	const broken = typical < BREAK_AT * best.kcal;
-	const scale = broken ? typical / TYPICAL_H : best.kcal;
+	const recordedDays = Math.max(1, recorded.filter(Boolean).length);
+	const total = EN.totalKcal > 0;
+	const rest = total
+		? Math.max(0, (EN.totalKcal - activeSum * 1000) / recordedDays)
+		: 0;
+	const kcal = Math.round(best.kcal + rest);
+	const typical = (activeSum * 1000) / recordedDays + rest;
+	const broken = typical < BREAK_AT * kcal;
+	const scale = broken ? typical / TYPICAL_H : kcal;
 	const dir = px >= W / 2 ? -1 : 1;
 	const room = (dir < 0 ? px : W - px) - GAP;
-	const total = EN.totalKcal > 0;
 	const headline = total
 		? EN.totalKcal
 		: EN.activeKcal || Math.round(activeSum * 1000);
@@ -349,7 +353,9 @@ function model(data: Year) {
 
 	const m = {
 		data,
-		kcal: best.kcal,
+		kcal,
+		active: best.kcal,
+		rest,
 		total,
 		headline,
 		days,
@@ -379,19 +385,23 @@ function model(data: Year) {
 
 function series(m: {
 	data: Year;
-	kcal: number;
+	active: number;
+	rest: number;
 	days: number;
 	recorded: boolean[];
 	peak: number;
 	typical: number;
 	scale: number;
 }) {
-	const { data: D, kcal, recorded, peak: PEAK, typical, scale } = m;
+	const { data: D, active, rest, recorded, peak: PEAK, typical, scale } = m;
 	const EN = D.energy;
 	const rand = seeded(2208);
-	const cap = scale * MAX_OTHER;
+	const cap = Math.max(1, scale * MAX_OTHER - rest);
 	const knee = cap * 0.7;
-	const spread = Math.min(1, (0.85 * (cap / typical - 1)) / 1.1);
+	const spread = Math.max(
+		0,
+		Math.min(1, (0.85 * (cap / Math.max(1, typical - rest) - 1)) / 1.1),
+	);
 	const soft = (v: number) =>
 		v < knee
 			? v
@@ -438,7 +448,7 @@ function series(m: {
 		const peakHere = PEAK >= start && PEAK < start + len;
 		const target = Math.max(
 			0,
-			EN.activeMonthly[mo] * 1000 - (peakHere ? kcal : 0),
+			EN.activeMonthly[mo] * 1000 - (peakHere ? active : 0),
 		);
 		let vals = raw.slice(start, start + len);
 
@@ -452,13 +462,15 @@ function series(m: {
 		}
 
 		if (peakHere) {
-			vals[PEAK - start] = kcal;
+			vals[PEAK - start] = active;
 		}
 
 		out.push(...vals);
 	});
 
-	return out.map((v, i) => (i === PEAK ? H : (v / scale) * H));
+	return out.map((v, i) =>
+		i === PEAK ? H : ((v + (recorded[i] ? rest : 0)) / scale) * H,
+	);
 }
 
 function envelope(m: Model, reach: number, over: number) {
