@@ -6,21 +6,26 @@ import {
 } from "@shopify/react-native-skia";
 import { hm, sum } from "@/data/figures";
 import { ink, tint } from "@/theme/ink";
-import type { Face } from "../fonts";
 import { fmt } from "../motion";
 import { fill } from "../paint";
 import { type BuildContext, defineSlide, page } from "../slide";
 import { month } from "../slides/month";
 import { verdictFor } from "../slides/verdict";
-import { makeFont, makeText, type Text, type TextStyle } from "../text";
+import { makeText, type Text, type TextStyle } from "../text";
 import type { Theme } from "../theme";
 import type { Year } from "../year";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-const SCALE = { max: 1.3, step: 0.02, steps: 23, normal: 15 };
-const GAP = 36;
-const ROOMY = 56;
-const AIR = 14;
+const SCALE = { max: 1.2, step: 0.02, steps: 25, normal: 10 };
+const TYPE = { title: 27, fig: 19, label: 14.5, small: 9.5 };
+const ROW = 26;
+const PAD = 9;
+const GUT = 30;
+const GAP = 28;
+const ROOMY = 48;
+const GROW = 0.25;
+const MOST = 60;
+const RULE = 6;
 const BOX = { x: 24, top: 54, h: page.h - 54 - 59, w: page.w - 48 };
 
 type Bit = { text: string; kind: "fig" | "unit" | "time" | "to" };
@@ -36,11 +41,11 @@ type Draft = {
 	lines: (Line | false | null | undefined)[];
 } | null;
 
-type Piece = { t: Text; w: number; above: number; below: number; pb: number };
+type Piece = { t: Text; w: number; h: number; pb: number };
 
 type Placed = Piece & { x: number };
 
-type Run = { parts: Placed[]; w: number; above: number; below: number };
+type Run = { parts: Placed[]; w: number };
 
 type Spaced = { p: Piece; before?: number; after?: number };
 
@@ -51,30 +56,27 @@ type Row = {
 	bars?: Bar[];
 	ink: string;
 	wrap: boolean;
-	squeezed: boolean;
-	above: number;
-	below: number;
-	h: number;
+	lines: number;
 };
 
 type End = { kick: Piece; verdict: Piece; h: number };
 
 type Fit = {
 	s: number;
-	title: Run;
+	title: Piece[];
+	titleH: number;
 	table: Row[][];
 	end: End | null;
-	rest: number;
+	lines: number;
+	pads: number;
 	parts: number;
-	shares: number;
-	squeezed: number[];
+	wraps: number[];
 };
 
 type Kit = {
 	fonts: BuildContext["fonts"];
 	theme: Theme;
 	pieces: Map<string, Piece>;
-	metrics: Map<Face, { a: number; d: number; gap: number }>;
 };
 
 type Scene = {
@@ -328,31 +330,6 @@ export function chapters(d: Year): Chapter[] {
 		.filter((c) => c.lines.length > 0);
 }
 
-function metricsOf(kit: Kit, face: Face) {
-	const known = kit.metrics.get(face);
-
-	if (known) {
-		return known;
-	}
-
-	const m = makeFont(kit.fonts, face, 100).getMetrics();
-	const found = {
-		a: -m.ascent / 100,
-		d: m.descent / 100,
-		gap: (m.leading ?? 0) / 100,
-	};
-
-	kit.metrics.set(face, found);
-
-	return found;
-}
-
-function normal(kit: Kit, face: Face) {
-	const m = metricsOf(kit, face);
-
-	return m.a + m.d + m.gap;
-}
-
 function measure(kit: Kit, text: string, style: TextStyle): Piece {
 	const key = `${text}\n${JSON.stringify(style)}`;
 	const known = kit.pieces.get(key);
@@ -362,15 +339,11 @@ function measure(kit: Kit, text: string, style: TextStyle): Piece {
 	}
 
 	const t = makeText(kit.fonts, text, style);
-	const m = metricsOf(kit, style.face);
-	const line = (style.height ?? 1.2) * style.size;
-	const above = (line - (m.a + m.d) * style.size) / 2 + m.a * style.size;
 	const piece = {
 		t,
 		w: t.w,
-		above,
-		below: line - above,
-		pb: t.p.getLineMetrics()[0]?.baseline ?? above,
+		h: t.h,
+		pb: t.p.getLineMetrics()[0]?.baseline ?? t.h * 0.8,
 	};
 
 	kit.pieces.set(key, piece);
@@ -385,231 +358,136 @@ function spaceOf(kit: Kit, style: TextStyle) {
 function runOf(list: Spaced[]): Run {
 	const parts: Placed[] = [];
 	let x = 0;
-	let above = 0;
-	let below = 0;
 
 	for (const { p, before = 0, after = 0 } of list) {
 		x += before;
 		parts.push({ ...p, x });
 		x += p.w + after;
-		above = Math.max(above, p.above);
-		below = Math.max(below, p.below);
 	}
 
-	return { parts, w: x, above, below };
+	return { parts, w: x };
 }
 
-function figure(size: number, lead: boolean, color: string): TextStyle {
+function small(color: string, s: number, upper = true): TextStyle {
 	return {
-		face: "display",
-		size,
-		weight: 500,
-		tabular: true,
-		spacing: -0.005,
-		height: lead ? 1.18 : 1.1,
+		face: "mono",
+		size: TYPE.small * s,
+		spacing: upper ? 0.1 : 0,
+		upper,
+		height: 1,
 		color,
 	};
 }
 
-function figuresOf(
-	kit: Kit,
-	bits: Bit[],
-	size: number,
-	lead: boolean,
-	color: string,
-	s: number,
-) {
-	const u = Math.max(10, 10.5 * Math.min(s, 1.05));
-	const mono = normal(kit, "mono");
+function figure(color: string, s: number): TextStyle {
+	return {
+		face: "display",
+		size: TYPE.fig * s,
+		weight: 500,
+		tabular: true,
+		spacing: -0.005,
+		height: ROW / TYPE.fig,
+		color,
+	};
+}
+
+function label(s: number): TextStyle {
+	return {
+		face: "text",
+		size: TYPE.label * s,
+		height: 1,
+		color: tint(ink.black, 0.88),
+	};
+}
+
+function figuresOf(kit: Kit, bits: Bit[], color: string, s: number) {
+	const u = TYPE.small * s;
 	const faint = tint(color, 0.78);
 
 	return runOf(
 		bits.map((bit, i) => {
 			if (bit.kind === "unit") {
 				return {
-					p: measure(kit, bit.text, {
-						face: "mono",
-						size: u,
-						spacing: 0.1,
-						upper: true,
-						height: mono,
-						color: faint,
-					}),
+					p: measure(kit, bit.text, small(faint, s)),
 					before: 0.4 * u,
 				};
 			}
 
 			if (bit.kind === "time") {
 				return {
-					p: measure(kit, bit.text, {
-						face: "mono",
-						size: u,
-						height: mono,
-						color: faint,
-					}),
-					before: 0.06 * u,
-					after: i === bits.length - 1 ? 0 : 0.25 * u,
+					p: measure(kit, bit.text, small(faint, s, false)),
+					before: 0.08 * u,
+					after: i === bits.length - 1 ? 0 : 0.3 * u,
 				};
 			}
 
 			if (bit.kind === "to") {
-				const z = 0.72 * size;
+				const z = TYPE.label * s;
 
 				return {
 					p: measure(kit, bit.text, {
-						face: "text",
-						size: z,
+						...label(s),
 						italic: true,
-						height: normal(kit, "text"),
 						color: tint(color, 0.75),
 					}),
-					before: 0.28 * z,
-					after: 0.28 * z,
+					before: 0.3 * z,
+					after: 0.3 * z,
 				};
 			}
 
-			return { p: measure(kit, bit.text, figure(size, lead, color)) };
+			return { p: measure(kit, bit.text, figure(color, s)) };
 		}),
 	);
 }
 
-function wrapped(kit: Kit, text: string, style: TextStyle, width: number) {
-	const p = measure(kit, text, { ...style, width, align: "right" });
-	const lines = p.t.p.getLineMetrics().length;
-
-	return runOf([
-		{
-			p: {
-				...p,
-				w: width,
-				below:
-					p.below + (lines - 1) * (style.height ?? 1.2) * style.size,
-			},
-		},
-	]);
+function barsWidth(s: number) {
+	return 12 * 3.2 * s + 11 * 1.6 * s;
 }
 
 function rowOf(kit: Kit, line: Line, n: number, color: string, s: number) {
-	const lead = n >= 0;
-	const gut = 28 * s;
 	const gap = 7 * s;
-	const ms = Math.min(s, 1.05);
-	const style: TextStyle = lead
-		? {
-				face: "mono",
-				size: 12 * ms,
-				weight: 500,
-				spacing: 0.14,
-				upper: true,
-				height: 1,
-				color,
-			}
-		: {
-				face: "text",
-				size: 15.5 * s,
-				height: 1.4,
-				color: tint(ink.black, 0.88),
-			};
-	const label = { p: measure(kit, line.label, style) };
-	const dateSize = Math.max(10, 10.5 * ms);
+	const style = label(s);
+	const name = { p: measure(kit, line.label, style) };
 	const key = runOf(
 		line.date
 			? [
-					label,
+					name,
 					{
-						p: measure(kit, line.date, {
-							face: "mono",
-							size: dateSize,
-							spacing: 0.08,
-							upper: true,
-							height: normal(kit, "mono"),
-							color: kit.theme.muted,
-						}),
-						before: spaceOf(kit, style) + 0.2 * dateSize,
+						p: measure(kit, line.date, small(kit.theme.muted, s)),
+						before: spaceOf(kit, style) + 0.2 * TYPE.small * s,
 					},
 				]
-			: [label],
+			: [name],
 	);
-	const no = lead
-		? measure(kit, ROMAN[n] ?? String(n + 1), {
-				face: "display",
-				size: 13 * s,
-				italic: true,
-				height: 1,
-				color: kit.theme.muted,
-			})
-		: null;
-	const fixed =
-		gut + key.w + 2 * gap + 22 * s + (line.bars ? 60 * s + gap : 0);
-	const fits = (r: Run) => fixed + r.w <= BOX.w + 0.5;
-	const size = (lead ? 25 : 17) * s;
-	let value = figuresOf(kit, line.value, size, lead, color, s);
-	let fv = 1;
+	const no =
+		n >= 0
+			? measure(kit, ROMAN[n] ?? String(n + 1), {
+					...style,
+					face: "display",
+					italic: true,
+					color: kit.theme.muted,
+				})
+			: null;
+	const lead = GUT * s + key.w + 2 * gap + 14 * s;
+	const room = BOX.w - lead - (line.bars ? barsWidth(s) + gap : 0);
+	let value = figuresOf(kit, line.value, color, s);
+	let lines = 1;
+	const wrap = value.w > room;
 
-	for (let k = 1; k <= 5 && !fits(value); k++) {
-		fv = 1 - 0.04 * k;
-		value = figuresOf(kit, line.value, size * fv, lead, color, s);
+	if (wrap && value.w > BOX.w - GUT * s && line.value.length === 1) {
+		const p = measure(kit, line.value[0].text, {
+			...figure(color, s),
+			width: BOX.w - GUT * s,
+			align: "right",
+		});
+
+		value = runOf([{ p: { ...p, w: BOX.w - GUT * s } }]);
+		lines += p.t.p.getLineMetrics().length;
+	} else if (wrap) {
+		lines += 1;
 	}
 
-	const wrap = !fits(value);
-
-	if (wrap && line.value.length === 1) {
-		value = wrapped(
-			kit,
-			line.value[0].text,
-			figure(size * fv, lead, color),
-			BOX.w - gut,
-		);
-	}
-
-	const above = Math.max(
-		key.above,
-		no?.above ?? 0,
-		2,
-		line.bars ? 13 * s : 0,
-		wrap ? 0 : value.above,
-	);
-	const below = Math.max(key.below, no?.below ?? 0, wrap ? 0 : value.below);
-
-	return {
-		no,
-		key,
-		value,
-		bars: line.bars,
-		ink: color,
-		wrap,
-		squeezed: fv < 1,
-		above,
-		below,
-		h: above + below + (wrap ? gap + value.above + value.below : 0),
-	};
-}
-
-function titleOf(kit: Kit, year: number, s: number) {
-	const size = Math.min(s, 1.1) * 29;
-	const plain: TextStyle = {
-		face: "display",
-		size,
-		spacing: -0.01,
-		height: 1.1,
-		color: kit.theme.fg,
-	};
-	const soft: TextStyle = {
-		...plain,
-		weight: 300,
-		italic: true,
-		color: kit.theme.muted,
-	};
-	const space = spaceOf(kit, plain);
-
-	return runOf([
-		{ p: measure(kit, "Your", soft) },
-		{
-			p: measure(kit, String(year), { ...plain, weight: 600 }),
-			before: space,
-		},
-		{ p: measure(kit, "in numbers", soft), before: space },
-	]);
+	return { no, key, value, bars: line.bars, ink: color, wrap, lines };
 }
 
 function balanced(kit: Kit, type: string, style: TextStyle) {
@@ -636,45 +514,55 @@ function balanced(kit: Kit, type: string, style: TextStyle) {
 	return `${words.slice(0, cut).join(" ")}\n${words.slice(cut).join(" ")}`;
 }
 
+function titleOf(kit: Kit, year: number, s: number) {
+	const plain: TextStyle = {
+		face: "display",
+		size: TYPE.title * s,
+		spacing: -0.01,
+		height: 1.1,
+		color: kit.theme.fg,
+	};
+	const soft: TextStyle = {
+		...plain,
+		weight: 300,
+		italic: true,
+		color: kit.theme.muted,
+	};
+
+	return [
+		measure(kit, "Your", soft),
+		measure(kit, String(year), { ...plain, weight: 600 }),
+		measure(kit, "in numbers", soft),
+	];
+}
+
 function endOf(kit: Kit, type: string, s: number): End | null {
 	if (!type) {
 		return null;
 	}
 
-	const mono = normal(kit, "mono");
 	const kick = measure(kit, "All told, you were", {
-		face: "mono",
-		size: Math.min(s, 1.15) * 10,
+		...small(kit.theme.muted, s),
 		spacing: 0.2,
-		upper: true,
-		height: mono,
-		color: kit.theme.muted,
 		align: "center",
 		width: BOX.w,
 	});
-	const size = Math.min(s, 1.1) * 30;
 	const style: TextStyle = {
 		face: "display",
-		size,
+		size: TYPE.title * s,
 		weight: 500,
 		italic: true,
 		spacing: -0.015,
-		height: 1.05,
+		height: 1.1,
 		color: ink.oxblood,
 	};
-	const text = balanced(kit, type, style);
-	const verdict = measure(kit, text, {
+	const verdict = measure(kit, balanced(kit, type, style), {
 		...style,
 		align: "center",
 		width: BOX.w,
 	});
-	const lines = text.split("\n").length;
 
-	return {
-		kick,
-		verdict,
-		h: kick.above + kick.below + 5 * s + lines * 1.05 * size + 0.08 * size,
-	};
+	return { kick, verdict, h: kick.h + 8 * s + verdict.h };
 }
 
 function fitAt(
@@ -685,28 +573,37 @@ function fitAt(
 	s: number,
 ): Fit {
 	const title = titleOf(kit, year, s);
-	const end = endOf(kit, type, s);
 	const table = list.map((c, n) =>
 		c.lines.map((line, j) => rowOf(kit, line, j === 0 ? n : -1, c.ink, s)),
 	);
 	const rows = table.flat();
-	const tableH =
-		26 * s + sum(rows.map((r) => r.h)) + (table.length - 1) * 16 * s;
+	const end = endOf(kit, type, s);
 
 	return {
 		s,
 		title,
+		titleH: Math.max(...title.map((p) => p.h)),
 		table,
 		end,
-		rest: title.above + title.below + tableH + (end?.h ?? 0),
+		lines: sum(rows.map((r) => r.lines)),
+		pads: 2 * table.length,
 		parts: end ? 3 : 2,
-		shares: rows.length + 2 * (table.length - 1) + 2,
-		squeezed: rows.flatMap((r, i) => (r.squeezed ? [i] : [])),
+		wraps: rows.flatMap((r, i) => (r.wrap ? [i] : [])),
 	};
 }
 
-function gapOf(f: Fit, air: number) {
-	return (BOX.h - f.rest - air * f.shares) / (f.parts + 1);
+function tableOf(f: Fit, grow: number) {
+	const rhythm = (f.lines * ROW + f.pads * PAD) * f.s;
+
+	return rhythm * (1 + grow) + 2 * RULE + f.table.length - 1;
+}
+
+function restOf(f: Fit, grow: number) {
+	return f.titleH + tableOf(f, grow) + (f.end?.h ?? 0);
+}
+
+function gapOf(f: Fit, grow: number) {
+	return (BOX.h - restOf(f, grow)) / (f.parts + 1);
 }
 
 function fitted(kit: Kit, list: Chapter[], type: string, year: number) {
@@ -730,9 +627,9 @@ function fitted(kit: Kit, list: Chapter[], type: string, year: number) {
 
 		return f;
 	};
-	const anyway = new Set(at(SCALE.normal).squeezed);
+	const anyway = new Set(at(SCALE.normal).wraps);
 	const ok = (f: Fit) =>
-		gapOf(f, 0) >= GAP && f.squeezed.every((i) => anyway.has(i));
+		gapOf(f, 0) >= GAP && f.wraps.every((i) => anyway.has(i));
 	let lo = 0;
 	let hi = SCALE.steps;
 
@@ -763,7 +660,7 @@ function dotsAt(b: SkPathBuilder, x: number, w: number, y: number) {
 	}
 }
 
-function place(kit: Kit, f: Fit, air: number): Scene {
+function place(kit: Kit, f: Fit, grow: number): Scene {
 	const { s } = f;
 	const texts: Scene["texts"] = [];
 	const shapes: Scene["shapes"] = [];
@@ -772,81 +669,87 @@ function place(kit: Kit, f: Fit, air: number): Scene {
 			texts.push({ t: part.t, x: x + part.x, y: base - part.pb });
 		}
 	};
-	const gut = 28 * s;
+	const row = ROW * s * (1 + grow);
+	const pad = PAD * s * (1 + grow);
 	const gap = 7 * s;
-	const titleH = f.title.above + f.title.below;
-	const tableH = f.rest - titleH - (f.end?.h ?? 0) + air * f.shares;
-	const even = gapOf(f, air);
-	const space = Math.max(0, even);
-	let y = BOX.top + (even < 0 ? (even * (f.parts + 1)) / 2 : space);
+	const gut = GUT * s;
+	const drop = (row + 0.7 * TYPE.fig * s) / 2;
+	const space = Math.max(0, Math.min(gapOf(f, grow), MOST * s));
+	let y = BOX.top + (BOX.h - restOf(f, grow) - (f.parts - 1) * space) / 2;
+	const titleW =
+		sum(f.title.map((p) => p.w)) +
+		2 * spaceOf(kit, { face: "display", size: TYPE.title * s, color: "" });
+	let x = BOX.x + (BOX.w - titleW) / 2;
+	const titleBase = y + Math.max(...f.title.map((p) => p.pb));
 
-	put(f.title, BOX.x + (BOX.w - f.title.w) / 2, y + f.title.above);
-	y += titleH + space;
+	for (const piece of f.title) {
+		texts.push({ t: piece.t, x, y: titleBase - piece.pb });
+		x += piece.w + (titleW - sum(f.title.map((p) => p.w))) / 2;
+	}
+
+	y += f.titleH + space;
 
 	const rules = Skia.PathBuilder.Make();
 	const hairs = Skia.PathBuilder.Make();
-	const bottom = y + tableH;
+	const bottom = y + tableOf(f, grow);
 
 	rules.addRect({ x: BOX.x, y, width: BOX.w, height: 2 });
 	rules.addRect({ x: BOX.x, y: y + 5, width: BOX.w, height: 1 });
 	rules.addRect({ x: BOX.x, y: bottom - 6, width: BOX.w, height: 1 });
 	rules.addRect({ x: BOX.x, y: bottom - 2, width: BOX.w, height: 2 });
 
-	let at = y + 13 * s + air;
+	let at = y + RULE;
 
 	f.table.forEach((rows, c) => {
 		if (c > 0) {
-			at += 8 * s + air;
 			hairs.addRect({ x: BOX.x, y: at, width: BOX.w, height: 1 });
-			at += 8 * s + air;
+			at += 1;
 		}
+
+		at += pad;
 
 		const dots = Skia.PathBuilder.Make();
 		const faint = Skia.PathBuilder.Make();
 		const on = Skia.PathBuilder.Make();
 		const color = rows[0]?.ink ?? ink.black;
 
-		for (const row of rows) {
-			const base = at + air / 2 + row.above;
-			const right = row.wrap ? BOX.w : BOX.w - row.value.w - gap;
-			const from = gut + row.key.w + gap;
+		for (const r of rows) {
+			const base = at + drop;
+			const from = BOX.x + gut + r.key.w + gap;
+			const valueX = BOX.x + BOX.w - r.value.w;
+			let to = r.wrap ? BOX.x + BOX.w : valueX - gap;
 
-			if (row.no) {
-				texts.push({ t: row.no.t, x: BOX.x, y: base - row.no.pb });
+			if (r.no) {
+				texts.push({ t: r.no.t, x: BOX.x, y: base - r.no.pb });
 			}
 
-			put(row.key, BOX.x + gut, base);
-			put(
-				row.value,
-				BOX.x + BOX.w - row.value.w,
-				row.wrap ? base + row.below + gap + row.value.above : base,
-			);
+			put(r.key, BOX.x + gut, base);
+			put(r.value, valueX, r.wrap ? base + row : base);
 
-			if (row.bars) {
-				const room = right - from - gap;
-				const lead = Math.max(22 * s, room - 92 * s);
-				const width = room - lead;
-				const bar = (width - 11 * 2 * s) / 12;
+			if (r.bars) {
+				const w = barsWidth(s);
+				const bar = 3.2 * s;
+				const left = to - w;
 
-				dotsAt(dots, BOX.x + from, lead, base - 1);
-				row.bars.forEach((b, m) => {
-					const h = Math.max(0.08, b.h) * 13 * s;
+				r.bars.forEach((b, m) => {
+					const h = Math.max(0.1, b.h) * 11 * s;
 
 					(b.on ? on : faint).addRect({
-						x: BOX.x + from + lead + gap + m * (bar + 2 * s),
+						x: left + m * 4.8 * s,
 						y: base - h,
 						width: bar,
 						height: h,
 					});
 				});
-			} else {
-				dotsAt(dots, BOX.x + from, right - from, base - 1);
+				to = left - gap;
 			}
 
-			at += row.h + air;
+			dotsAt(dots, from, to - from, base - 1);
+			at += r.lines * row;
 		}
 
-		shapes.push({ path: dots.detach(), paint: fill(tint(color, 0.55)) });
+		at += pad;
+		shapes.push({ path: dots.detach(), paint: fill(tint(color, 0.5)) });
 		shapes.push({ path: faint.detach(), paint: fill(tint(color, 0.2)) });
 		shapes.push({ path: on.detach(), paint: fill(color) });
 	});
@@ -857,27 +760,23 @@ function place(kit: Kit, f: Fit, air: number): Scene {
 	if (f.end) {
 		const top = bottom + space;
 		const { kick, verdict } = f.end;
-		const kickH = kick.above + kick.below;
 
-		texts.push({ t: kick.t, x: BOX.x, y: top + kick.above - kick.pb });
-		texts.push({
-			t: verdict.t,
-			x: BOX.x,
-			y: top + kickH + 5 * s + verdict.above - verdict.pb,
-		});
+		texts.push({ t: kick.t, x: BOX.x, y: top });
+		texts.push({ t: verdict.t, x: BOX.x, y: top + kick.h + 8 * s });
 	}
 
 	return { texts, shapes };
 }
 
 function build({ data, fonts, theme }: BuildContext): Scene {
-	const kit: Kit = { fonts, theme, pieces: new Map(), metrics: new Map() };
+	const kit: Kit = { fonts, theme, pieces: new Map() };
 	const list = chapters(data);
 	const f = fitted(kit, list, verdictFor(data).type, data.year);
 	const spare = gapOf(f, 0) - ROOMY;
-	const air =
-		spare > 0 ? Math.min(AIR, (spare * (f.parts + 1)) / f.shares) : 0;
-	const scene = place(kit, f, air);
+	const rhythm = (f.lines * ROW + f.pads * PAD) * f.s;
+	const grow =
+		spare > 0 ? Math.min(GROW, (spare * (f.parts + 1)) / rhythm) : 0;
+	const scene = place(kit, f, grow);
 	const kept = new Set(scene.texts.map((text) => text.t.p));
 
 	for (const piece of kit.pieces.values()) {
