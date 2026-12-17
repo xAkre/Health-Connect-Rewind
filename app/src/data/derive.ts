@@ -512,6 +512,8 @@ function climb(
 	return marks;
 }
 
+const ON_FOOT = new Set(["Walking", "Hiking"]);
+
 function recordsOf(ctx: Context, sessions: Session[]): Records {
 	if (sessions.length < 2) {
 		return {};
@@ -522,8 +524,10 @@ function recordsOf(ctx: Context, sessions: Session[]): Records {
 	const groups = new Map<string, Session[]>();
 
 	for (const s of sessions) {
+		const key = ON_FOOT.has(s.name) ? "Walking" : s.name;
+
 		if (s.distance && s.km > 0) {
-			groups.set(s.name, [...(groups.get(s.name) ?? []), s]);
+			groups.set(key, [...(groups.get(key) ?? []), s]);
 		}
 	}
 
@@ -540,8 +544,10 @@ function recordsOf(ctx: Context, sessions: Session[]): Records {
 	};
 
 	if (main && main.length >= 2) {
+		const kinds = new Set(main.map((s) => s.name));
+
 		records.distance = {
-			type: main[0].name,
+			type: kinds.size === 1 ? main[0].name : "Walking",
 			marks: climb(
 				ctx,
 				main,
