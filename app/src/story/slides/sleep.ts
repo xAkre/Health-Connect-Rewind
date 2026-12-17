@@ -2484,6 +2484,12 @@ export const sleep = defineSlide<Scene>({
 		return false;
 	},
 	build,
+	taps: (s) => [
+		{
+			at: T.total + 1.1 + Math.max(0, ...s.cols.map((c) => c.col)) * 0.18,
+			strong: true,
+		},
+	],
 	draw(canvas, t, s) {
 		"worklet";
 

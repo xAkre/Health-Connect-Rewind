@@ -1214,6 +1214,12 @@ function drawBackground(canvas: SkCanvas, t: number, s: Scene, v: Pose) {
 	canvas.restore();
 }
 
+function landing(o: Odo, start: number) {
+	const last = o.cols - 1;
+
+	return start + last * 0.05 + 0.8 + last * 0.09;
+}
+
 function drawOdo(
 	canvas: SkCanvas,
 	o: Odo,
@@ -1721,6 +1727,11 @@ export const workouts = defineSlide<Scene>({
 			: false;
 	},
 	build,
+	taps: (s) => [
+		{ at: landing(s.total, T.total) },
+		{ at: landing(s.mins, T.mins) },
+		{ at: landing(s.num, T.num), strong: true },
+	],
 	draw(canvas, t, s) {
 		"worklet";
 

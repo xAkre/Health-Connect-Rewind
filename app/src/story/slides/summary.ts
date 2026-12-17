@@ -2033,6 +2033,10 @@ export const summary = defineSlide<Scene>({
 	theme: "paper",
 	dur: 12,
 	build,
+	taps: (s) => [
+		...s.calls.map((call) => ({ at: call.open + call.draw })),
+		{ at: s.capT },
+	],
 	draw(canvas, t, s) {
 		"worklet";
 

@@ -1765,6 +1765,10 @@ export const heart = defineSlide<Scene>({
 	skip: (data) =>
 		leadOf(data) ? false : "No heart rate recorded this year.",
 	build,
+	taps: (s) => [
+		{ at: T0, strong: true },
+		...s.acts.slice(1).map((act) => ({ at: act.start })),
+	],
 	draw(canvas, t, s) {
 		"worklet";
 

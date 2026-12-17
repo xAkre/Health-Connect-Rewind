@@ -24,7 +24,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { drawReveal, makeReveal } from "../reveal";
-import { type BuildContext, defineSlide, page, safe } from "../slide";
+import { type BuildContext, defineSlide, page, safe, type Tap } from "../slide";
 import { makeText } from "../text";
 import {
 	drawLine,
@@ -1438,6 +1438,26 @@ export const steps = defineSlide<Scene>({
 			? false
 			: "No steps recorded this year.",
 	build,
+	taps: (s) => {
+		const list: Tap[] = [
+			{ at: T.rollIn + Math.max(...s.cols.map((c) => c.rollInDur)) },
+		];
+
+		if (s.rises) {
+			list.push({ at: Math.max(...s.cols.map((c) => c.bestEnd)) });
+		}
+
+		list.push(
+			{ at: Math.max(...s.cols.map((c) => c.end)), strong: true },
+			{ at: T.to },
+		);
+
+		if (s.ranked) {
+			list.push({ at: s.pay + 0.3, strong: true });
+		}
+
+		return list;
+	},
 	draw(canvas, t, s) {
 		"worklet";
 

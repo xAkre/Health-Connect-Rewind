@@ -2212,6 +2212,7 @@ export const month = defineSlide<Scene>({
 			: false;
 	},
 	build,
+	taps: () => [{ at: T_BEST + 1.3, strong: true }, { at: T_VS }],
 	draw(canvas, t, s) {
 		"worklet";
 

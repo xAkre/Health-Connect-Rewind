@@ -885,6 +885,7 @@ export const intro = defineSlide<Scene>({
 	theme: "paper",
 	dur: 9,
 	build,
+	taps: () => [{ at: AT.title + 0.3, strong: true }],
 	draw(canvas, t, s) {
 		"worklet";
 

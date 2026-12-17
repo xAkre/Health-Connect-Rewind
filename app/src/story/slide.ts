@@ -16,6 +16,8 @@ export type BuildContext = {
 	density: number;
 };
 
+export type Tap = { at: number; strong?: boolean };
+
 export type Slide<S = unknown> = {
 	id: string;
 	name: string;
@@ -25,6 +27,7 @@ export type Slide<S = unknown> = {
 	noshare?: boolean;
 	skip?: (data: Year) => boolean | string;
 	build: (ctx: BuildContext) => S;
+	taps?: (scene: S, data: Year) => Tap[];
 	draw: (canvas: SkCanvas, t: number, scene: S) => void;
 };
 

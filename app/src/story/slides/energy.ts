@@ -1895,6 +1895,7 @@ export const energy = defineSlide<Scene>({
 		return false;
 	},
 	build,
+	taps: (s) => [{ at: s.rollEnd, strong: true }, { at: T.ring + 0.5 }],
 	draw(canvas, t, s) {
 		"worklet";
 

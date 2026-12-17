@@ -1374,5 +1374,9 @@ export const water = defineSlide<Scene>({
 		return false;
 	},
 	build,
+	taps: (s) => [
+		{ at: s.landed, strong: true },
+		...s.fillEnd.map((at) => ({ at })),
+	],
 	draw,
 });

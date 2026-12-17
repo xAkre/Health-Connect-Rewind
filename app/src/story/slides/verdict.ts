@@ -2340,6 +2340,7 @@ export const verdict = defineSlide<Scene>({
 	theme: "paper",
 	dur: DUR,
 	build,
+	taps: (s) => [{ at: s.geo.at.seal + 0.35, strong: true }],
 	draw(canvas, t, s) {
 		"worklet";
 

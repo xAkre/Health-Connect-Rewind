@@ -1891,6 +1891,10 @@ export const streak = defineSlide<Scene>({
 		return false;
 	},
 	build,
+	taps: (s) => [
+		...T.words.map((at) => ({ at: at + 0.12, strong: true })),
+		{ at: s.at[s.at.length - 1] ?? T.tally },
+	],
 	draw(canvas, t, s) {
 		"worklet";
 

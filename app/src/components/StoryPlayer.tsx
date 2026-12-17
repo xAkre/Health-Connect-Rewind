@@ -12,6 +12,7 @@ import {
 	PixelRatio,
 	StyleSheet,
 	useWindowDimensions,
+	Vibration,
 	View,
 } from "react-native";
 import {
@@ -44,6 +45,10 @@ type Props = {
 	at?: number;
 	hold?: boolean;
 };
+
+function buzz(strong: boolean) {
+	Vibration.vibrate(strong ? 26 : 12);
+}
 
 export function StoryPlayer({ data, start, at, hold = false }: Props) {
 	const fonts = useStoryFonts();
@@ -179,6 +184,18 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 		paused.value = false;
 		setSharing(false);
 	}, [paused]);
+	const taps = useMemo(() => {
+		if (!built || !slide?.taps) {
+			return { at: [] as number[], strong: [] as boolean[] };
+		}
+
+		const list = slide.taps(built.scene, data);
+
+		return {
+			at: list.map((tap) => tap.at),
+			strong: list.map((tap) => !!tap.strong),
+		};
+	}, [built, slide, data]);
 	const following = list[index + 1];
 	const followingDraw = following?.draw;
 	const followingDur = following ? durationOf(following, data) : 0;
@@ -256,8 +273,15 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 		}
 
 		const dt = Math.min(0.1, (info.timeSincePreviousFrame ?? 16) / 1000);
+		const was = time.value;
 
 		time.value += dt;
+
+		for (let i = 0; i < taps.at.length; i++) {
+			if (was < taps.at[i] && time.value >= taps.at[i]) {
+				scheduleOnRN(buzz, taps.strong[i]);
+			}
+		}
 
 		if (!hold && !advancing.value && time.value >= duration.value) {
 			advancing.value = true;
