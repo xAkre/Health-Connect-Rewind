@@ -20,9 +20,7 @@
 	<img src="assets/screenshots/share.jpg" alt="Sharing" width="24%">
 </p>
 
-Rewind turns a year of Health Connect data into a short story you tap through, in the spirit of
-Spotify Wrapped. Each chapter is printed in its own ink on warm paper, its numbers count up as you
-arrive, and any page can be shared or saved as an image.
+<h3 align="center">Rewind turns a year of Health Connect data into a short story you tap through, in the spirit of Spotify Wrapped.</h3>
 
 ## Install
 
@@ -33,12 +31,6 @@ arrive, and any page can be shared or saved as an image.
 
 Rewind needs Android 9 or later with Health Connect. Health Connect is built in from Android 14;
 on older versions, install it from the Play Store. Rewind isn't on the Play Store itself yet.
-
-## Sharing
-
-Every page has a share button. The share sheet lets you swipe through the pages and either
-**share** one to any app or **save** it to your gallery as a full-size image. On the last page
-there's also *In numbers*: every figure of your year in a single table.
 
 ## Your data stays on your phone
 
