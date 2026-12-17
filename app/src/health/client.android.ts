@@ -47,11 +47,17 @@ async function historySupported() {
 	return status === FeatureStatus.AVAILABLE;
 }
 
-async function hasRecords(year: number, records: Access["granted"]) {
+const DAY = 86_400_000;
+
+async function anyRecords(
+	records: Access["granted"],
+	start: number,
+	end: number,
+) {
 	const timeRangeFilter = {
 		operator: "between" as const,
-		startTime: new Date(year, 0, 1).toISOString(),
-		endTime: new Date(year + 1, 0, 1).toISOString(),
+		startTime: new Date(start).toISOString(),
+		endTime: new Date(end).toISOString(),
 	};
 
 	for (const recordType of records) {
@@ -66,6 +72,27 @@ async function hasRecords(year: number, records: Access["granted"]) {
 	}
 
 	return false;
+}
+
+function hasRecords(year: number, records: Access["granted"]) {
+	return anyRecords(
+		records,
+		new Date(year, 0, 1).getTime(),
+		new Date(year + 1, 0, 1).getTime(),
+	);
+}
+
+async function withPast(access: Access): Promise<Access> {
+	if (access.history || !access.granted.length) {
+		return access;
+	}
+
+	const end = Date.now() - 31 * DAY;
+	const past = await anyRecords(access.granted, end - 365 * DAY, end).catch(
+		() => false,
+	);
+
+	return { ...access, history: past };
 }
 
 export const health: HealthClient = {
@@ -89,7 +116,7 @@ export const health: HealthClient = {
 	async currentAccess() {
 		await connect();
 
-		return toAccess(await getGrantedPermissions());
+		return withPast(toAccess(await getGrantedPermissions()));
 	},
 
 	async requestAccess() {
@@ -112,7 +139,7 @@ export const health: HealthClient = {
 				: permissions,
 		);
 
-		return toAccess(result);
+		return withPast(toAccess(result));
 	},
 
 	async scan(year) {
