@@ -56,3 +56,7 @@ access at any time in Health Connect's settings.
 ## Development
 
 Building, running and working on Rewind is covered in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Support Rewind
+
+[Buy me a coffee](https://buymeacoffee.com/xakre)
