@@ -99,6 +99,16 @@ for (const slide of chosen) {
 		const dur = durationOf(slide, data);
 		const seen = new Set();
 
+		try {
+			for (const tap of slide.taps?.(built.scene, data) ?? []) {
+				if (!(tap.at >= 0 && tap.at <= dur)) {
+					failures.push(`${label} tap at ${tap.at} outside 0–${dur}`);
+				}
+			}
+		} catch (error) {
+			failures.push(`${label} taps: ${error.message}`);
+		}
+
 		for (let t = 0; t < dur + step; t += step) {
 			const at = Math.min(t, dur);
 
