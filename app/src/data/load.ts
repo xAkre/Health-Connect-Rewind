@@ -6,8 +6,11 @@ import type { Part } from "./raw";
 export type YearLoad = {
 	full: Promise<Year>;
 	done: () => Part[];
+	notes: () => Notes;
 	listen: (fn: () => void) => () => void;
 };
+
+export type Notes = Partial<Record<Part, string>>;
 
 type Load = YearLoad & { settled: boolean };
 
@@ -21,19 +24,30 @@ export function loadYear(year: number, fresh = false): YearLoad {
 	}
 
 	const done: Part[] = [];
+	const notes: Notes = {};
 	const listeners = new Set<() => void>();
+	const tell = () => {
+		for (const fn of listeners) {
+			fn();
+		}
+	};
 	const full = health
-		.read(year, (part) => {
-			done.push(part);
-
-			for (const fn of listeners) {
-				fn();
-			}
+		.read(year, {
+			done(part) {
+				done.push(part);
+				delete notes[part];
+				tell();
+			},
+			progress(part, label) {
+				notes[part] = label;
+				tell();
+			},
 		})
 		.then(yearFrom);
 	const load: Load = {
 		full,
 		done: () => [...done],
+		notes: () => ({ ...notes }),
 		listen(fn) {
 			listeners.add(fn);
 

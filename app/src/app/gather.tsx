@@ -73,6 +73,11 @@ export default function Gather() {
 	const load = useYearData(year, found > 0, true);
 	const isRead = (id: ChapterId) =>
 		parts[id].every((part) => load.done.includes(part));
+	const noteOf = (id: ChapterId) =>
+		parts[id]
+			.filter((part) => !load.done.includes(part))
+			.map((part) => load.notes[part])
+			.find(Boolean);
 	const reading = chapters.filter(
 		(chapter) => scan?.[chapter.id] === "found" && !isRead(chapter.id),
 	);
@@ -139,15 +144,16 @@ export default function Gather() {
 								detail={
 									read
 										? "ready"
-										: presence
-											? labels[presence]
-											: "looking"
+										: found
+											? (noteOf(chapter.id) ?? "reading")
+											: presence
+												? labels[presence]
+												: "looking"
 								}
 								detailColor={read ? chapter.ink : muted}
 								dim={presence !== undefined && !found}
 								reading={found && !read && !load.error}
 								ready={read}
-								year={year}
 								delay={
 									presence ? index * 120 : 360 + index * 70
 								}

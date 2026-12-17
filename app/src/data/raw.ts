@@ -44,7 +44,10 @@ export type Part =
 	| "heart"
 	| "calories";
 
-export type Report = (part: Part) => void;
+export type Report = {
+	done: (part: Part) => void;
+	progress: (part: Part, label: string) => void;
+};
 
 export function daysIn(year: number) {
 	return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;

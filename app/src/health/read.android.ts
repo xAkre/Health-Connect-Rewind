@@ -10,6 +10,7 @@ import {
 	daysIn,
 	type ExerciseRecord,
 	emptyRaw,
+	type Part,
 	type Raw,
 	type Report,
 	type SleepRecord,
@@ -242,6 +243,44 @@ type HeartSpan = NonNullable<Awaited<ReturnType<typeof heartBetween>>>;
 
 type Spans = (start: number, end: number) => Promise<HeartSpan | null>;
 
+type Note = (label: string) => void;
+
+const months = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
+function dayName(year: number, i: number) {
+	const date = new Date(year, 0, 1 + i);
+
+	return `${date.getDate()} ${months[date.getMonth()]}`;
+}
+
+function spanName(year: number, from: number, to: number) {
+	if (from === to) {
+		return dayName(year, from);
+	}
+
+	const a = new Date(year, 0, 1 + from);
+	const b = new Date(year, 0, 1 + to);
+
+	if (a.getMonth() === b.getMonth()) {
+		return `${a.getDate()}–${b.getDate()} ${months[b.getMonth()]}`;
+	}
+
+	return `${dayName(year, from)} – ${dayName(year, to)}`;
+}
+
 function sharedSpans(): Spans {
 	const known = new Map<string, Promise<HeartSpan | null>>();
 
@@ -263,12 +302,14 @@ async function findDay(
 	days: number,
 	spans: Spans,
 	holds: (span: HeartSpan) => boolean,
+	note: Note,
 ) {
 	let lo = 0;
 	let hi = days;
 
 	while (hi - lo > 1) {
 		const mid = Math.floor((lo + hi) / 2);
+		note(spanName(year, lo, mid - 1));
 		const left = await spans(dayStart(year, lo), dayStart(year, mid));
 
 		if (left && left.count > 0 && holds(left)) {
@@ -281,7 +322,8 @@ async function findDay(
 	return lo;
 }
 
-async function sampleTime(year: number, day: number, bpm: number) {
+async function sampleTime(year: number, day: number, bpm: number, note: Note) {
+	note(dayName(year, day));
 	const records = await readAll(
 		"HeartRate",
 		between(dayStart(year, day), dayStart(year, day + 1)),
@@ -298,8 +340,9 @@ async function sampleTime(year: number, day: number, bpm: number) {
 	return null;
 }
 
-async function heartOf(year: number, heart: Raw["heart"]) {
+async function heartOf(year: number, heart: Raw["heart"], note: Note) {
 	const days = daysSoFar(year);
+	note(spanName(year, 0, days - 1));
 	const total = await heartBetween(dayStart(year, 0), yearEnd(year));
 
 	if (!total?.count) {
@@ -311,17 +354,19 @@ async function heartOf(year: number, heart: Raw["heart"]) {
 	heart.min = total.min;
 
 	const spans = sharedSpans();
+	const peak = (label: string) => note(`peak ${label}`);
+	const low = (label: string) => note(`low ${label}`);
 	const [peakDay, lowDay] = await Promise.all([
-		findDay(year, days, spans, (span) => span.max >= total.max),
-		findDay(year, days, spans, (span) => span.min <= total.min),
+		findDay(year, days, spans, (span) => span.max >= total.max, peak),
+		findDay(year, days, spans, (span) => span.min <= total.min, low),
 	]);
 
 	heart.peakDay = peakDay;
 	heart.lowDay = lowDay;
 
 	const [peakAt, lowAt] = await Promise.all([
-		sampleTime(year, peakDay, total.max),
-		sampleTime(year, lowDay, total.min),
+		sampleTime(year, peakDay, total.max, peak),
+		sampleTime(year, lowDay, total.min, low),
 	]);
 
 	heart.peakAt = peakAt;
@@ -338,7 +383,8 @@ function topDays(values: number[], count: number, lowest = false) {
 		.slice(0, count);
 }
 
-async function caloriesOf(year: number, raw: Raw) {
+async function caloriesOf(year: number, raw: Raw, note: Note) {
+	note("by month");
 	await perMonth(year, "TotalCaloriesBurned", (m, r) => {
 		raw.kcalMonths[m] = unit(r.ENERGY_TOTAL, "inKilocalories");
 	});
@@ -365,52 +411,58 @@ async function caloriesOf(year: number, raw: Raw) {
 		...topDays(whole, 3, true),
 	]);
 
-	await Promise.all(
-		[...picks].map(async (i) => {
-			try {
-				const result = await aggregateRecord({
-					recordType: "TotalCaloriesBurned",
-					timeRangeFilter: between(
-						dayStart(year, i),
-						dayStart(year, i + 1),
-					),
-				});
+	for (const i of [...picks].sort((a, b) => a - b)) {
+		note(dayName(year, i));
 
-				raw.kcal[i] = unit(result.ENERGY_TOTAL, "inKilocalories");
-			} catch {
-				return;
-			}
-		}),
-	);
+		try {
+			const result = await aggregateRecord({
+				recordType: "TotalCaloriesBurned",
+				timeRangeFilter: between(
+					dayStart(year, i),
+					dayStart(year, i + 1),
+				),
+			});
+
+			raw.kcal[i] = unit(result.ENERGY_TOTAL, "inKilocalories");
+		} catch {}
+	}
 }
 
 export async function readYear(year: number, report: Report): Promise<Raw> {
 	const raw = emptyRaw(year);
+	const note = (part: Part) => (label: string) =>
+		report.progress(part, label);
+	report.progress("resting", "resting by month");
+	report.progress("calories", "waiting");
 	await Promise.all([
 		sleepOf(year).then((sleep) => {
 			raw.sleep = sleep;
-			report("sleep");
+			report.done("sleep");
 		}),
 		exerciseOf(year).then((exercise) => {
 			raw.exercise = exercise;
-			report("workouts");
+			report.done("workouts");
 		}),
 		perDay(year, "Steps", (i, r) => {
 			raw.steps[i] = num(r.COUNT_TOTAL);
-		}).then(() => report("steps")),
+		}).then(() => report.done("steps")),
 		perDay(year, "Distance", (i, r) => {
 			raw.metres[i] = unit(r.DISTANCE, "inMeters");
-		}).then(() => report("distance")),
+		}).then(() => report.done("distance")),
 		perDay(year, "Hydration", (i, r) => {
 			raw.litres[i] = unit(r.VOLUME_TOTAL, "inLiters");
-		}).then(() => report("water")),
+		}).then(() => report.done("water")),
 		perMonth(year, "RestingHeartRate", (m, r) => {
 			raw.resting[m] = num(r.BPM_AVG);
-		}).then(() => report("resting")),
+		}).then(() => report.done("resting")),
 	]);
 	await Promise.all([
-		heartOf(year, raw.heart).then(() => report("heart")),
-		caloriesOf(year, raw).then(() => report("calories")),
+		heartOf(year, raw.heart, note("heart")).then(() =>
+			report.done("heart"),
+		),
+		caloriesOf(year, raw, note("calories")).then(() =>
+			report.done("calories"),
+		),
 	]);
 
 	return raw;
