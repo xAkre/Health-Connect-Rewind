@@ -76,9 +76,13 @@ cd android
 cp app/build/outputs/apk/release/app-release.apk ../../release/rewind.apk
 ```
 
-It is signed with the template's debug key, which is fine for installing by hand but not for the
-Play Store. Keep it to `arm64-v8a`, which every recent phone uses, so the file stays well under
-GitHub's 100 MB limit. Never build it with `REWIND_SEED`.
+Release builds are signed with the Rewind release key when `~/.gradle/gradle.properties` sets
+`REWIND_RELEASE_STORE_FILE`, `REWIND_RELEASE_STORE_PASSWORD`, `REWIND_RELEASE_KEY_ALIAS` and
+`REWIND_RELEASE_KEY_PASSWORD` (see `app/plugins/withReleaseSigning.js`). Without them they fall back
+to the debug key, and phones won't install that as an update to a published release.
+
+Keep it to `arm64-v8a`, which every recent phone uses, so the file stays well under GitHub's
+100 MB limit. Never build it with `REWIND_SEED`.
 
 ### Trying it without real data
 
