@@ -1,15 +1,11 @@
 <p align="center">
 	<picture>
 		<source media="(prefers-color-scheme: dark)" srcset="assets/logo/paper.svg">
-		<img src="assets/logo/ink.svg" alt="Rewind" width="320">
+		<img src="assets/logo/ink.svg" alt="Rewind" width="480">
 	</picture>
 </p>
 
 <p align="center"><em>Your year in health, played back.</em></p>
-
-Rewind turns a year of Health Connect data into a short story you tap through, in the spirit of
-Spotify Wrapped. Each chapter is printed in its own ink on warm paper, its numbers count up as you
-arrive, and any page can be shared or saved as an image.
 
 <p align="center">
 	<img src="assets/screenshots/steps.jpg" alt="Steps" width="24%">
@@ -23,6 +19,10 @@ arrive, and any page can be shared or saved as an image.
 	<img src="assets/screenshots/summary.jpg" alt="Summary" width="24%">
 	<img src="assets/screenshots/share.jpg" alt="Sharing" width="24%">
 </p>
+
+Rewind turns a year of Health Connect data into a short story you tap through, in the spirit of
+Spotify Wrapped. Each chapter is printed in its own ink on warm paper, its numbers count up as you
+arrive, and any page can be shared or saved as an image.
 
 ## Install
 
