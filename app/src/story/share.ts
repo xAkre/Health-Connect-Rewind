@@ -58,6 +58,11 @@ export function shareImage(
 	foot.p.paint(canvas, (page.w - foot.w) / 2, page.h - FOOT - foot.h);
 	canvas.restore();
 	surface.flush();
+	foot.p.dispose();
 
-	return surface.makeImageSnapshot();
+	const image = surface.makeImageSnapshot();
+
+	surface.dispose();
+
+	return image;
 }
