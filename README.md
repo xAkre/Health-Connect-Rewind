@@ -5,6 +5,8 @@
 	</picture>
 </p>
 
+<br>
+
 <p align="center">
 	<img src="assets/screenshots/steps.jpg" alt="Steps" width="24%">
 	<img src="assets/screenshots/heart.jpg" alt="Heart" width="24%">
