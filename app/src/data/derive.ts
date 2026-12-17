@@ -277,13 +277,6 @@ function heartOf(
 	asleep: (at: number) => boolean,
 ): Year["heart"] {
 	const h = raw.heart;
-	const seen = (i: number) => h.count[i] > 0 && h.avg[i] > 0;
-	const weight = sum(h.count.map((c, i) => (seen(i) ? c : 0)));
-	const average = weight
-		? sum(h.avg.map((v, i) => (seen(i) ? v * h.count[i] : 0))) / weight
-		: 0;
-	const pi = highest(h.max.map((v, i) => (seen(i) ? v : 0)));
-	const li = lowest(h.min.map((v, i) => (seen(i) ? v : 0)));
 	const workoutAt = (at: number | null) =>
 		at === null
 			? undefined
@@ -297,23 +290,24 @@ function heartOf(
 	const lowDuring = h.lowAt !== null && asleep(h.lowAt) ? "sleep" : "";
 	const months = raw.resting.map((v) => (v > 0 ? Math.round(v) : null));
 	const known = months.filter((v): v is number => v !== null);
+	const worn = raw.steps.filter((v) => v > 0).length;
 
 	return {
 		restingStart: known[0] ?? 0,
 		restingEnd: known[known.length - 1] ?? 0,
 		restingMonthly: months,
 		peak: {
-			value: pi >= 0 ? Math.round(h.max[pi]) : 0,
-			date: ctx.label(pi),
+			value: Math.round(h.max),
+			date: ctx.label(h.peakDay),
 			during: peakDuring,
 		},
 		lowest: {
-			value: li >= 0 ? Math.round(h.min[li]) : 0,
+			value: Math.round(h.min),
 			during: lowDuring,
-			date: ctx.label(li),
+			date: ctx.label(h.lowDay),
 		},
-		average: Math.round(average),
-		days: h.count.filter((_, i) => seen(i)).length,
+		average: Math.round(h.average),
+		...(h.average > 0 && worn ? { days: worn } : {}),
 	};
 }
 
@@ -483,24 +477,34 @@ function basalOf(kcal: number[]) {
 }
 
 function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
-	const kcal = raw.kcal;
-	const logged = kcal.filter((v) => v > 0).length;
-	const basal = basalOf(kcal);
-	const active = kcal.map((v) => (v > 0 ? Math.max(0, v - basal) : 0));
-	const activeKcal = Math.round(sum(active));
-	const bi = highest(active);
+	const daily = raw.kcal;
+	const months = raw.kcalMonths.some((v) => v > 0)
+		? raw.kcalMonths
+		: byMonth(ctx, daily);
+	const basal = basalOf(daily);
+	const counted = countByMonth(ctx, (i) => daily[i] > 0 || raw.steps[i] > 0);
+	const logged = months.map((v, m) =>
+		v > 0 ? counted[m] || ctx.daysInMonth[m] : 0,
+	);
+	const activeMonthly = months.map((v, m) =>
+		v > 0 ? Math.max(0, v - basal * logged[m]) : 0,
+	);
+	const activeKcal = Math.round(sum(activeMonthly));
+	const loggedDays = sum(logged);
+	const activeDaily = daily.map((v) => (v > 0 ? Math.max(0, v - basal) : 0));
+	const bi = highest(activeDaily);
 	const workouts: DayWorkout[] = sessions
 		.filter((s) => s.day === bi)
 		.map((s) => ({ kind: s.kind, minutes: Math.round(s.minutes) }));
 
 	return {
-		totalKcal: Math.round(sum(kcal)),
+		totalKcal: Math.round(sum(months)),
 		activeKcal,
-		activeDailyAvg: logged ? Math.round(activeKcal / logged) : 0,
-		activeMonthly: byMonth(ctx, active).map((v) => round1(v / 1000)),
+		activeDailyAvg: loggedDays ? Math.round(activeKcal / loggedDays) : 0,
+		activeMonthly: activeMonthly.map((v) => round1(v / 1000)),
 		best: {
 			date: ctx.label(bi),
-			kcal: bi >= 0 ? Math.round(active[bi]) : 0,
+			kcal: bi >= 0 ? Math.round(activeDaily[bi]) : 0,
 			...(workouts.length ? { workouts } : {}),
 		},
 		pizzas: Math.round(activeKcal / PIZZA),

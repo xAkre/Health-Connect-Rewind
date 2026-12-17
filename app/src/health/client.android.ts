@@ -140,10 +140,8 @@ export const health: HealthClient = {
 		return Object.fromEntries(entries) as Scan;
 	},
 
-	async read(year) {
-		await connect();
-
-		return readYear(year);
+	read(year, report) {
+		return connect().then(() => readYear(year, report));
 	},
 
 	openSettings() {

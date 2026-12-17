@@ -18,12 +18,14 @@ export type Raw = {
 	steps: number[];
 	metres: number[];
 	kcal: number[];
+	kcalMonths: number[];
 	litres: number[];
 	heart: {
-		avg: number[];
-		min: number[];
-		max: number[];
-		count: number[];
+		average: number;
+		max: number;
+		min: number;
+		peakDay: number;
+		lowDay: number;
 		peakAt: number | null;
 		lowAt: number | null;
 	};
@@ -31,6 +33,18 @@ export type Raw = {
 	sleep: SleepRecord[];
 	exercise: ExerciseRecord[];
 };
+
+export type Part =
+	| "steps"
+	| "distance"
+	| "sleep"
+	| "workouts"
+	| "water"
+	| "resting"
+	| "heart"
+	| "calories";
+
+export type Report = (part: Part, detail: string) => void;
 
 export function daysIn(year: number) {
 	return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
@@ -45,12 +59,14 @@ export function emptyRaw(year: number): Raw {
 		steps: zeros(),
 		metres: zeros(),
 		kcal: zeros(),
+		kcalMonths: Array<number>(12).fill(0),
 		litres: zeros(),
 		heart: {
-			avg: zeros(),
-			min: zeros(),
-			max: zeros(),
-			count: zeros(),
+			average: 0,
+			max: 0,
+			min: 0,
+			peakDay: -1,
+			lowDay: -1,
 			peakAt: null,
 			lowAt: null,
 		},

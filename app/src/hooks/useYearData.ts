@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadYear } from "@/data/load";
+import { loadYear, type Parts } from "@/data/load";
 import type { Year } from "@/story/year";
 
-type State = { data: Year | null; error: string | null };
+type State = {
+	data: Year | null;
+	parts: Parts;
+	error: string | null;
+};
+
+const empty: State = { data: null, parts: {}, error: null };
+
+function message(error: unknown) {
+	return error instanceof Error ? error.message : String(error);
+}
 
 export function useYearData(year: number, enabled: boolean) {
-	const [state, setState] = useState<State>({ data: null, error: null });
+	const [state, setState] = useState<State>(empty);
 	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
@@ -14,29 +24,30 @@ export function useYearData(year: number, enabled: boolean) {
 		}
 
 		let live = true;
+		const load = loadYear(year, attempt > 0);
+		const stop = load.listen(() => {
+			if (live) {
+				setState((s) => ({ ...s, parts: load.parts() }));
+			}
+		});
 
-		setState({ data: null, error: null });
-		loadYear(year, attempt > 0).then(
+		setState({ ...empty, parts: load.parts() });
+		load.full.then(
 			(data) => {
 				if (live) {
-					setState({ data, error: null });
+					setState((s) => ({ ...s, data }));
 				}
 			},
 			(error: unknown) => {
 				if (live) {
-					setState({
-						data: null,
-						error:
-							error instanceof Error
-								? error.message
-								: String(error),
-					});
+					setState({ ...empty, error: message(error) });
 				}
 			},
 		);
 
 		return () => {
 			live = false;
+			stop();
 		};
 	}, [year, enabled, attempt]);
 

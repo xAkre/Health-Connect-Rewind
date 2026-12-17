@@ -39,7 +39,7 @@ export default function Gather() {
 		setHistory(access.history);
 
 		if (Object.values(result).includes("found")) {
-			loadYear(year, true).catch(() => {});
+			loadYear(year, true);
 		}
 	}, [year]);
 

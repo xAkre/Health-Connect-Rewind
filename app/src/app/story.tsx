@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
@@ -10,7 +9,6 @@ import { rewindYear } from "@/data/year";
 import { useYearData } from "@/hooks/useYearData";
 import { applyCase } from "@/story/cases";
 import { sampleYear } from "@/story/sample";
-import { paper } from "@/theme/ink";
 
 type Params = {
 	slide?: string;
@@ -23,7 +21,8 @@ type Params = {
 export default function Story() {
 	const params = useLocalSearchParams<Params>();
 	const sample = params.case !== undefined || params.sample !== undefined;
-	const real = useYearData(rewindYear(), !sample);
+	const year = rewindYear();
+	const real = useYearData(year, !sample);
 	const data = useMemo(
 		() => (sample ? applyCase(sampleYear(), params.case) : real.data),
 		[sample, params.case, real.data],
@@ -51,7 +50,16 @@ export default function Story() {
 	}
 
 	if (!data) {
-		return <View style={styles.wait} />;
+		return (
+			<Paper>
+				<Message
+					kicker={`Your ${year}`}
+					title="Reading"
+					accent="your year."
+					body="Gathering a year of readings from Health Connect. Heart rate and calories take the longest, up to a minute."
+				/>
+			</Paper>
+		);
 	}
 
 	return (
@@ -67,10 +75,3 @@ export default function Story() {
 		</>
 	);
 }
-
-const styles = StyleSheet.create({
-	wait: {
-		flex: 1,
-		backgroundColor: paper.base,
-	},
-});
