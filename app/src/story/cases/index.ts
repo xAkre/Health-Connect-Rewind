@@ -5,6 +5,7 @@ import { introCases } from "./intro";
 import { monthCases } from "./month";
 import { recordsCases } from "./records";
 import { sleepCases } from "./sleep";
+import { statsCases } from "./stats";
 import { stepsCases } from "./steps";
 import { streakCases } from "./streak";
 import { summaryCases } from "./summary";
@@ -26,6 +27,7 @@ const cases: Record<string, Case[]> = {
 	energy: energyCases,
 	verdict: verdictCases,
 	summary: summaryCases,
+	stats: statsCases,
 };
 
 export function applyCase(data: Year, param?: string) {

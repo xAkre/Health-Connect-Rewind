@@ -26,6 +26,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { ShareButton } from "@/components/ShareButton";
 import { ShareSheet } from "@/components/ShareSheet";
 import { useScenes } from "@/hooks/useScenes";
+import { cardsFor } from "@/story/cards";
 import { useStoryFonts } from "@/story/fonts";
 import { type Built, drawPage, fit, grainPaint } from "@/story/frame";
 import { clamp } from "@/story/motion";
@@ -170,10 +171,17 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 		() => (slide ? themeFor(slide.ink, slide.theme) : null),
 		[slide],
 	);
-	const pages = useMemo(
-		() => (index === list.length - 1 ? list : slide ? [slide] : []),
-		[list, index, slide],
-	);
+	const pages = useMemo(() => {
+		if (!slide) {
+			return [];
+		}
+
+		const cards = cardsFor(slide, data);
+
+		return index === list.length - 1
+			? [...list, ...cards]
+			: [slide, ...cards];
+	}, [list, index, slide, data]);
 
 	const openShare = useCallback(() => {
 		paused.value = true;
@@ -395,7 +403,7 @@ export function StoryPlayer({ data, start, at, hold = false }: Props) {
 			{sharing && fonts ? (
 				<ShareSheet
 					pages={pages}
-					start={pages.length - 1}
+					start={pages.indexOf(slide)}
 					data={data}
 					fonts={fonts}
 					grain={grain}

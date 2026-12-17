@@ -303,7 +303,7 @@ function energy(d: Year, { total, active, best }: EnergySpec) {
 	};
 }
 
-const none = {
+export const none = {
 	sleep(d: Year) {
 		d.sleep = {
 			hours: 0,

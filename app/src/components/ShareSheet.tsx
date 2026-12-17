@@ -22,11 +22,12 @@ import {
 import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { InkButton } from "@/components/InkButton";
+import { pageName } from "@/story/cards";
 import { STORY, shareImage } from "@/story/share";
 import type { Slide } from "@/story/slide";
 import type { Year } from "@/story/year";
 import { families } from "@/theme/fonts";
-import { ink, line, paper } from "@/theme/ink";
+import { ink, line, muted, paper } from "@/theme/ink";
 
 type Props = {
 	pages: Slide[];
@@ -175,14 +176,17 @@ export function ShareSheet({
 					})}
 				</ScrollView>
 				{pages.length > 1 ? (
-					<View style={styles.dots}>
-						{pages.map((slide, i) => (
-							<View
-								key={slide.id}
-								style={[styles.dot, i === at && styles.on]}
-							/>
-						))}
-					</View>
+					<>
+						<Text style={styles.name}>{pageName(pages[at])}</Text>
+						<View style={styles.dots}>
+							{pages.map((slide, i) => (
+								<View
+									key={slide.id}
+									style={[styles.dot, i === at && styles.on]}
+								/>
+							))}
+						</View>
+					</>
 				) : null}
 				<View style={styles.actions}>
 					<InkButton label="share" busy={busy} onPress={share} />
@@ -244,11 +248,20 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 		backgroundColor: paper.base,
 	},
+	name: {
+		marginTop: 14,
+		textAlign: "center",
+		fontFamily: families.mono,
+		fontSize: 11,
+		letterSpacing: 1.54,
+		textTransform: "uppercase",
+		color: muted,
+	},
 	dots: {
 		flexDirection: "row",
 		justifyContent: "center",
 		gap: 6,
-		marginTop: 14,
+		marginTop: 10,
 	},
 	dot: {
 		width: 6,

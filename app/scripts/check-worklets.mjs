@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const dirs = ["src/story", "src/story/slides"];
+const dirs = ["src/story", "src/story/slides", "src/story/cards"];
 const files = dirs.flatMap((dir) =>
 	readdirSync(join(root, dir))
 		.filter((name) => name.endsWith(".ts"))
