@@ -78,6 +78,7 @@ function full(year, seed = 7) {
 				offset: OFFSET,
 				type,
 				km: (km * length) / minutes,
+				kcal: length * (8 + rand() * 4),
 			});
 			raw.kcal[i] += length * 9;
 		}
@@ -167,6 +168,14 @@ function edgeMonthsOnly(raw) {
 	const keep = new Set([logged[0], logged[logged.length - 1]]);
 
 	raw.kcal = raw.kcal.map((v, i) => (keep.has(monthOf(i)) ? v : 0));
+
+	for (const session of raw.exercise) {
+		const day = Math.floor((session.start + session.offset - origin) / DAY);
+
+		if (!keep.has(monthOf(day))) {
+			session.kcal = 0;
+		}
+	}
 
 	return raw;
 }

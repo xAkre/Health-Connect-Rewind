@@ -7,6 +7,7 @@ import {
 	readRecords,
 	SleepStageType,
 } from "react-native-health-connect";
+import { exerciseOf as kindOf } from "@/data/exercise";
 import {
 	type Hour,
 	NEAR,
@@ -26,6 +27,7 @@ import {
 
 const DAY = 86_400_000;
 const PAGE = 5000;
+const PAGE_LIMIT = 8;
 
 const awakeStages = new Set<number>([
 	SleepStageType.AWAKE,
@@ -46,7 +48,14 @@ type Loose = {
 	stages?: { startTime: string; endTime: string; stage: number }[];
 	exerciseType?: number;
 	samples?: { time: string; beatsPerMinute: number }[];
+	metadata?: { id?: string; dataOrigin?: string };
+	distance?: { inMeters?: number };
+	energy?: { inKilocalories?: number };
 };
+
+type Workout = { record: ExerciseRecord; origin: string };
+
+type Tally = { value: number; covered: number };
 
 function between(start: number, end: number): TimeRangeFilter {
 	return {
@@ -147,7 +156,7 @@ async function perMonth(
 async function eachPage(
 	recordType: RecordType,
 	timeRangeFilter: TimeRangeFilter,
-	visit: (records: Loose[]) => void,
+	visit: (records: Loose[], more: boolean) => unknown,
 ) {
 	let pageToken: string | undefined;
 
@@ -159,8 +168,13 @@ async function eachPage(
 				pageToken,
 			});
 
-			visit(page.records as unknown as Loose[]);
 			pageToken = page.pageToken || undefined;
+
+			if (
+				visit(page.records as unknown as Loose[], !!pageToken) === false
+			) {
+				return;
+			}
 		} while (pageToken);
 	} catch {
 		return;
@@ -205,20 +219,34 @@ async function sleepOf(year: number): Promise<SleepRecord[]> {
 	});
 }
 
-async function exerciseOf(year: number): Promise<ExerciseRecord[]> {
+async function exerciseOf(year: number): Promise<Workout[]> {
 	const records = await readAll("ExerciseSession", yearRange(year));
 
 	return records.map((record) => {
 		const start = Date.parse(record.startTime);
 
 		return {
-			start,
-			end: Date.parse(record.endTime),
-			offset: offsetOf(record.startZoneOffset, start),
-			type: record.exerciseType ?? 0,
-			km: 0,
+			record: {
+				start,
+				end: Date.parse(record.endTime),
+				offset: offsetOf(record.startZoneOffset, start),
+				type: record.exerciseType ?? 0,
+				km: 0,
+				kcal: 0,
+			},
+			origin: record.metadata?.dataOrigin ?? "",
 		};
 	});
+}
+
+async function logged(recordType: RecordType, year: number) {
+	return readRecords(recordType, {
+		timeRangeFilter: yearRange(year),
+		pageSize: 1,
+	}).then(
+		(result) => result.records.length > 0,
+		() => false,
+	);
 }
 
 function dayStart(year: number, i: number) {
@@ -378,16 +406,13 @@ function topDays(values: number[], count: number, lowest = false) {
 		.slice(0, count);
 }
 
-async function caloriesOf(year: number, raw: Raw, note: Note) {
-	const logged = await readRecords("TotalCaloriesBurned", {
-		timeRangeFilter: yearRange(year),
-		pageSize: 1,
-	}).then(
-		(result) => result.records.length > 0,
-		() => false,
-	);
-
-	if (!logged) {
+async function caloriesOf(
+	year: number,
+	raw: Raw,
+	kcal: Promise<boolean>,
+	note: Note,
+) {
+	if (!(await kcal)) {
 		return;
 	}
 
@@ -435,10 +460,221 @@ async function caloriesOf(year: number, raw: Raw, note: Note) {
 	}
 }
 
+function reach(record: ExerciseRecord) {
+	return Math.max(HOUR, 1.5 * (record.end - record.start));
+}
+
+function dateOf(at: number) {
+	const date = new Date(at);
+
+	return `${date.getDate()} ${months[date.getMonth()]}`;
+}
+
+function byDay(list: Workout[]) {
+	const out: { label: string; from: number; to: number }[] = [];
+
+	for (const { record } of list) {
+		const label = dateOf(record.start);
+		const from = record.start - reach(record);
+		const last = out[out.length - 1];
+
+		if (last && last.label === label) {
+			last.from = Math.min(last.from, from);
+			last.to = Math.max(last.to, record.end);
+			continue;
+		}
+
+		out.push({ label, from, to: record.end });
+	}
+
+	return out;
+}
+
+async function perWorkout(
+	workouts: Workout[],
+	recordType: RecordType,
+	amount: (record: Loose) => number,
+	store: (record: ExerciseRecord, value: number) => void,
+	note: Note,
+) {
+	const list = [...workouts].sort((a, b) => a.record.start - b.record.start);
+
+	if (!list.length) {
+		return;
+	}
+
+	const tallies = list.map(() => new Map<string, Tally>());
+	const longest = Math.max(
+		...list.map(({ record }) => record.end - record.start),
+	);
+	const seen = new Set<string>();
+	const firstAfter = (at: number) => {
+		let lo = 0;
+		let hi = list.length;
+
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+
+			if (list[mid].record.start < at) {
+				lo = mid + 1;
+			} else {
+				hi = mid;
+			}
+		}
+
+		return lo;
+	};
+	const visit = (records: Loose[]) => {
+		for (const item of records) {
+			const id = item.metadata?.id;
+
+			if (id) {
+				if (seen.has(id)) {
+					continue;
+				}
+
+				seen.add(id);
+			}
+
+			const a = Date.parse(item.startTime);
+			const b = Date.parse(item.endTime);
+			const value = amount(item);
+			const origin = item.metadata?.dataOrigin ?? "";
+
+			if (!(value > 0) || !(b > a)) {
+				continue;
+			}
+
+			for (
+				let i = firstAfter(a - longest);
+				i < list.length && list[i].record.start < b;
+				i++
+			) {
+				const { record } = list[i];
+				const overlap =
+					Math.min(b, record.end) - Math.max(a, record.start);
+
+				if (overlap <= 0 || b - a > reach(record)) {
+					continue;
+				}
+
+				const tally = tallies[i].get(origin) ?? {
+					value: 0,
+					covered: 0,
+				};
+
+				tally.value += (value * overlap) / (b - a);
+				tally.covered += overlap;
+				tallies[i].set(origin, tally);
+			}
+		}
+	};
+	const from = Math.min(
+		...list.map(({ record }) => record.start - reach(record)),
+	);
+	const to = Math.max(...list.map(({ record }) => record.end));
+	let reached = from;
+	let dense = false;
+
+	note(`${dateOf(from)}–${dateOf(to)}`);
+	await eachPage(recordType, between(from, to), (records, more) => {
+		visit(records);
+
+		if (!more || !records.length) {
+			return;
+		}
+
+		const next = Date.parse(records[records.length - 1].startTime);
+		const pages = (to - from) / Math.max(1, next - reached);
+
+		reached = next;
+
+		if (pages > PAGE_LIMIT) {
+			dense = true;
+
+			return false;
+		}
+
+		note(`${dateOf(reached)}–${dateOf(to)}`);
+	});
+
+	if (dense) {
+		const days = byDay(list.filter(({ record }) => record.end > reached));
+		const read = async () => {
+			for (let day = days.shift(); day; day = days.shift()) {
+				note(day.label);
+				await eachPage(recordType, between(day.from, day.to), visit);
+			}
+		};
+
+		await Promise.all([read(), read()]);
+	}
+
+	list.forEach(({ record, origin }, i) => {
+		const half = 0.5 * (record.end - record.start);
+		const own = tallies[i].get(origin);
+		const best =
+			own && own.covered >= half
+				? own
+				: [...tallies[i].values()].sort(
+						(x, y) => y.covered - x.covered || y.value - x.value,
+					)[0];
+
+		if (best && best.covered >= half) {
+			store(record, best.value);
+		}
+	});
+}
+
+async function workoutKm(workouts: Workout[], note: Note) {
+	await perWorkout(
+		workouts.filter(({ record }) => kindOf(record.type).distance),
+		"Distance",
+		(item) => num(item.distance?.inMeters),
+		(record, metres) => {
+			record.km = metres / 1000;
+		},
+		note,
+	);
+}
+
+async function workoutKcal(
+	workouts: Workout[],
+	kcal: Promise<boolean>,
+	note: Note,
+) {
+	if (!(await kcal)) {
+		return;
+	}
+
+	await perWorkout(
+		workouts,
+		"TotalCaloriesBurned",
+		(item) => num(item.energy?.inKilocalories),
+		(record, value) => {
+			record.kcal = value;
+		},
+		note,
+	);
+}
+
 export async function readYear(year: number, report: Report): Promise<Raw> {
 	const raw = emptyRaw(year);
 	const note = (part: Part) => (label: string) =>
 		report.progress(part, label);
+	const workouts = exerciseOf(year);
+	const kcal = logged("TotalCaloriesBurned", year);
+	const each = workouts.then((list) =>
+		Promise.all([
+			workoutKm(list, (label) =>
+				report.progress("workoutKm", `distance ${label}`),
+			).then(() => report.done("workoutKm")),
+			workoutKcal(list, kcal, (label) =>
+				report.progress("workoutKcal", `calories ${label}`),
+			).then(() => report.done("workoutKcal")),
+		]),
+	);
+
 	report.progress("resting", "resting by month");
 	report.progress("calories", "waiting");
 	await Promise.all([
@@ -446,8 +682,8 @@ export async function readYear(year: number, report: Report): Promise<Raw> {
 			raw.sleep = sleep;
 			report.done("sleep");
 		}),
-		exerciseOf(year).then((exercise) => {
-			raw.exercise = exercise;
+		workouts.then((list) => {
+			raw.exercise = list.map(({ record }) => record);
 			report.done("workouts");
 		}),
 		perDay(year, "Steps", (i, r) => {
@@ -467,9 +703,10 @@ export async function readYear(year: number, report: Report): Promise<Raw> {
 		heartOf(year, raw.heart, note("heart")).then(() =>
 			report.done("heart"),
 		),
-		caloriesOf(year, raw, note("calories")).then(() =>
+		caloriesOf(year, raw, kcal, note("calories")).then(() =>
 			report.done("calories"),
 		),
+		each,
 	]);
 
 	return raw;

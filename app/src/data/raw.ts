@@ -11,6 +11,7 @@ export type SleepRecord = Span & {
 export type ExerciseRecord = Span & {
 	type: number;
 	km: number;
+	kcal: number;
 };
 
 export type Raw = {
@@ -42,7 +43,9 @@ export type Part =
 	| "water"
 	| "resting"
 	| "heart"
-	| "calories";
+	| "calories"
+	| "workoutKm"
+	| "workoutKcal";
 
 export type Report = {
 	done: (part: Part) => void;

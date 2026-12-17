@@ -30,7 +30,7 @@ const parts: Record<ChapterId, Part[]> = {
 	sleep: ["sleep"],
 	heart: ["resting", "heart"],
 	water: ["water"],
-	workouts: ["workouts"],
+	workouts: ["workouts", "workoutKm", "workoutKcal"],
 	energy: ["calories"],
 };
 
