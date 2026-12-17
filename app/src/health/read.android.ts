@@ -379,6 +379,18 @@ function topDays(values: number[], count: number, lowest = false) {
 }
 
 async function caloriesOf(year: number, raw: Raw, note: Note) {
+	const logged = await readRecords("TotalCaloriesBurned", {
+		timeRangeFilter: yearRange(year),
+		pageSize: 1,
+	}).then(
+		(result) => result.records.length > 0,
+		() => false,
+	);
+
+	if (!logged) {
+		return;
+	}
+
 	note("by month");
 	await perMonth(year, "TotalCaloriesBurned", (m, r) => {
 		raw.kcalMonths[m] = unit(r.ENERGY_TOTAL, "inKilocalories");
