@@ -12,7 +12,7 @@ import {
 	sum,
 	topPercent,
 } from "./figures";
-import { daysIn, type Raw } from "./raw";
+import { daysIn, type Raw, type SleepRecord } from "./raw";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -311,6 +311,28 @@ function heartOf(
 	};
 }
 
+function mergedSleep(records: SleepRecord[]) {
+	const sorted = [...records].sort((a, b) => a.start - b.start);
+	const merged: SleepRecord[] = [];
+
+	for (const record of sorted) {
+		const last = merged[merged.length - 1];
+
+		if (!last || record.start >= last.end) {
+			merged.push({ ...record });
+			continue;
+		}
+
+		const length = record.end - record.start;
+		const outside = Math.max(0, record.end - last.end);
+
+		last.awake += length > 0 ? (record.awake * outside) / length : 0;
+		last.end = Math.max(last.end, record.end);
+	}
+
+	return merged;
+}
+
 function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 	const nightly = Array<number>(ctx.days).fill(0);
 	const main = new Map<
@@ -318,7 +340,7 @@ function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 		{ hours: number; bed: number; wake: number }
 	>();
 
-	for (const record of raw.sleep) {
+	for (const record of mergedSleep(raw.sleep)) {
 		const hours = (record.end - record.start) / HOUR - record.awake / 60;
 		const day = ctx.dayAt(record.end + record.offset);
 
