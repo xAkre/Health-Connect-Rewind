@@ -5,6 +5,7 @@ import {
 	type SkPaint,
 	type SkTypefaceFontProvider,
 } from "@shopify/react-native-skia";
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import {
 	Modal,
 	type NativeScrollEvent,
 	type NativeSyntheticEvent,
+	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -40,6 +42,8 @@ type Props = {
 
 const PREVIEW = { width: 195, height: 422 };
 
+const canSave = requireOptionalNativeModule("ExpoMediaLibraryNext") !== null;
+
 export function ShareSheet({
 	pages,
 	start,
@@ -55,7 +59,8 @@ export function ShareSheet({
 	const [images, setImages] = useState<(SkImage | null | undefined)[]>(() =>
 		pages.map(() => undefined),
 	);
-	const [busy, setBusy] = useState(false);
+	const [busy, setBusy] = useState<"share" | "save" | null>(null);
+	const [saved, setSaved] = useState<Record<string, "saved" | "failed">>({});
 
 	useEffect(() => {
 		const wanted = [at, at + 1, at - 1].find(
@@ -84,41 +89,86 @@ export function ShareSheet({
 		setAt(Math.round(event.nativeEvent.contentOffset.x / width));
 	}
 
+	async function written(slide: Slide) {
+		const bytes = shareImage(
+			slide,
+			data,
+			fonts,
+			grain,
+			STORY,
+		)?.encodeToBytes();
+
+		if (!bytes) {
+			return null;
+		}
+
+		const file = new File(
+			Paths.cache,
+			`rewind-${data.year}-${slide.id}.png`,
+		);
+
+		if (file.exists) {
+			file.delete();
+		}
+
+		await file.write(bytes);
+
+		return file;
+	}
+
 	async function share() {
-		setBusy(true);
+		setBusy("share");
 
 		try {
-			const slide = pages[at];
-			const bytes = shareImage(
-				slide,
-				data,
-				fonts,
-				grain,
-				STORY,
-			)?.encodeToBytes();
+			const file = await written(pages[at]);
 
-			if (!bytes) {
+			if (!file) {
 				return;
 			}
 
-			const file = new File(
-				Paths.cache,
-				`rewind-${data.year}-${slide.id}.png`,
-			);
-
-			if (file.exists) {
-				file.delete();
-			}
-
-			await file.write(bytes);
 			await shareAsync(file.uri, {
 				mimeType: "image/png",
 				dialogTitle: "Share your Rewind",
 			});
 		} finally {
-			setBusy(false);
+			setBusy(null);
 		}
 	}
+
+	async function save() {
+		const slide = pages[at];
+
+		setBusy("save");
+
+		try {
+			const { Asset, requestPermissionsAsync } = await import(
+				"expo-media-library"
+			);
+
+			if (Platform.OS === "android" && Number(Platform.Version) < 30) {
+				const { granted } = await requestPermissionsAsync(true, []);
+
+				if (!granted) {
+					throw new Error("no access");
+				}
+			}
+
+			const file = await written(slide);
+
+			if (!file) {
+				throw new Error("no image");
+			}
+
+			await Asset.create(file.uri);
+			setSaved((known) => ({ ...known, [slide.id]: "saved" }));
+		} catch {
+			setSaved((known) => ({ ...known, [slide.id]: "failed" }));
+		} finally {
+			setBusy(null);
+		}
+	}
+
+	const state = saved[pages[at].id];
 
 	return (
 		<Modal transparent statusBarTranslucent onRequestClose={onClose}>
@@ -189,7 +239,35 @@ export function ShareSheet({
 					</>
 				) : null}
 				<View style={styles.actions}>
-					<InkButton label="share" busy={busy} onPress={share} />
+					<View style={styles.pair}>
+						{canSave ? (
+							<View style={styles.half}>
+								<InkButton
+									label={
+										state === "saved"
+											? "saved"
+											: state === "failed"
+												? "try again"
+												: "save"
+									}
+									variant="line"
+									busy={busy === "save"}
+									disabled={
+										busy === "share" || state === "saved"
+									}
+									onPress={save}
+								/>
+							</View>
+						) : null}
+						<View style={styles.half}>
+							<InkButton
+								label="share"
+								busy={busy === "share"}
+								disabled={busy === "save"}
+								onPress={share}
+							/>
+						</View>
+					</View>
 					<InkButton
 						label="cancel"
 						variant="line"
@@ -276,5 +354,12 @@ const styles = StyleSheet.create({
 		gap: 10,
 		marginTop: 18,
 		paddingHorizontal: 20,
+	},
+	pair: {
+		flexDirection: "row",
+		gap: 10,
+	},
+	half: {
+		flex: 1,
 	},
 });
