@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadYear, type Parts } from "@/data/load";
+import { loadYear } from "@/data/load";
+import type { Part } from "@/data/raw";
 import type { Year } from "@/story/year";
 
 type State = {
 	data: Year | null;
-	parts: Parts;
+	done: Part[];
 	error: string | null;
 };
 
-const empty: State = { data: null, parts: {}, error: null };
+const empty: State = { data: null, done: [], error: null };
 
 function message(error: unknown) {
 	return error instanceof Error ? error.message : String(error);
@@ -27,11 +28,11 @@ export function useYearData(year: number, enabled: boolean) {
 		const load = loadYear(year, attempt > 0);
 		const stop = load.listen(() => {
 			if (live) {
-				setState((s) => ({ ...s, parts: load.parts() }));
+				setState((s) => ({ ...s, done: load.done() }));
 			}
 		});
 
-		setState({ ...empty, parts: load.parts() });
+		setState({ ...empty, done: load.done() });
 		load.full.then(
 			(data) => {
 				if (live) {

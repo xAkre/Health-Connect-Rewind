@@ -3,11 +3,9 @@ import type { Year } from "@/story/year";
 import { yearFrom } from "./derive";
 import type { Part } from "./raw";
 
-export type Parts = Partial<Record<Part, string>>;
-
 export type YearLoad = {
 	full: Promise<Year>;
-	parts: () => Parts;
+	done: () => Part[];
 	listen: (fn: () => void) => () => void;
 };
 
@@ -22,11 +20,11 @@ export function loadYear(year: number, fresh = false): YearLoad {
 		return known;
 	}
 
-	const parts: Parts = {};
+	const done: Part[] = [];
 	const listeners = new Set<() => void>();
 	const full = health
-		.read(year, (part, detail) => {
-			parts[part] = detail;
+		.read(year, (part) => {
+			done.push(part);
 
 			for (const fn of listeners) {
 				fn();
@@ -35,7 +33,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 		.then(yearFrom);
 	const load: Load = {
 		full,
-		parts: () => ({ ...parts }),
+		done: () => [...done],
 		listen(fn) {
 			listeners.add(fn);
 

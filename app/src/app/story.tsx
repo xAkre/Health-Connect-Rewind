@@ -58,12 +58,12 @@ export default function Story() {
 					title="Reading"
 					accent="your year."
 					body={
-						Object.keys(real.parts).length >= 6
+						real.done.length >= 6
 							? "Heart rate and calories take Health Connect the longest, up to a minute."
 							: "Gathering a year of readings from Health Connect."
 					}
 				>
-					<ReadingList parts={real.parts} />
+					<ReadingList done={real.done} />
 				</Message>
 			</Paper>
 		);

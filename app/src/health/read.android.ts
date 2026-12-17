@@ -6,7 +6,6 @@ import {
 	readRecords,
 	SleepStageType,
 } from "react-native-health-connect";
-import { sum } from "@/data/figures";
 import {
 	daysIn,
 	type ExerciseRecord,
@@ -15,7 +14,6 @@ import {
 	type Report,
 	type SleepRecord,
 } from "@/data/raw";
-import { fmt } from "@/story/motion";
 
 const DAY = 86_400_000;
 const PAGE = 5000;
@@ -386,56 +384,33 @@ async function caloriesOf(year: number, raw: Raw) {
 	);
 }
 
-function count(n: number, one: string) {
-	return n ? `${fmt(n)} ${n === 1 ? one : `${one}s`}` : "none";
-}
-
-function filled(values: number[]) {
-	return values.filter((v) => v > 0).length;
-}
-
 export async function readYear(year: number, report: Report): Promise<Raw> {
 	const raw = emptyRaw(year);
 	await Promise.all([
 		sleepOf(year).then((sleep) => {
 			raw.sleep = sleep;
-			report("sleep", count(sleep.length, "night"));
+			report("sleep");
 		}),
 		exerciseOf(year).then((exercise) => {
 			raw.exercise = exercise;
-			report("workouts", count(exercise.length, "session"));
+			report("workouts");
 		}),
 		perDay(year, "Steps", (i, r) => {
 			raw.steps[i] = num(r.COUNT_TOTAL);
-		}).then(() => report("steps", count(filled(raw.steps), "day"))),
+		}).then(() => report("steps")),
 		perDay(year, "Distance", (i, r) => {
 			raw.metres[i] = unit(r.DISTANCE, "inMeters");
-		}).then(() => {
-			const km = Math.round(sum(raw.metres) / 1000);
-
-			report("distance", km ? `${fmt(km)} km` : "none");
-		}),
+		}).then(() => report("distance")),
 		perDay(year, "Hydration", (i, r) => {
 			raw.litres[i] = unit(r.VOLUME_TOTAL, "inLiters");
-		}).then(() => report("water", count(filled(raw.litres), "day"))),
+		}).then(() => report("water")),
 		perMonth(year, "RestingHeartRate", (m, r) => {
 			raw.resting[m] = num(r.BPM_AVG);
-		}).then(() => report("resting", count(filled(raw.resting), "month"))),
+		}).then(() => report("resting")),
 	]);
 	await Promise.all([
-		heartOf(year, raw.heart).then(() => {
-			report(
-				"heart",
-				raw.heart.max > 0
-					? `${Math.round(raw.heart.min)} to ${Math.round(raw.heart.max)} bpm`
-					: "none",
-			);
-		}),
-		caloriesOf(year, raw).then(() => {
-			const total = sum(raw.kcalMonths);
-
-			report("calories", total ? `${fmt(total)} kcal` : "none");
-		}),
+		heartOf(year, raw.heart).then(() => report("heart")),
+		caloriesOf(year, raw).then(() => report("calories")),
 	]);
 
 	return raw;

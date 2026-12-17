@@ -1,5 +1,4 @@
 import { StyleSheet, Text, View } from "react-native";
-import type { Parts } from "@/data/load";
 import type { Part } from "@/data/raw";
 import { families } from "@/theme/fonts";
 import { ink, line, muted } from "@/theme/ink";
@@ -15,22 +14,21 @@ const ROWS: [Part, string][] = [
 	["calories", "Calories"],
 ];
 
-export function ReadingList({ parts }: { parts: Parts }) {
+export function ReadingList({ done }: { done: Part[] }) {
 	return (
 		<View style={styles.list}>
 			{ROWS.map(([part, label]) => {
-				const detail = parts[part];
-				const done = detail !== undefined;
+				const read = done.includes(part);
 
 				return (
 					<View key={part} style={styles.row}>
-						<View style={[styles.mark, done && styles.marked]} />
-						<Text style={[styles.label, !done && styles.waiting]}>
+						<View style={[styles.mark, read && styles.marked]} />
+						<Text style={[styles.label, !read && styles.waiting]}>
 							{label}
 						</Text>
-						<Text style={[styles.detail, !done && styles.waiting]}>
-							{done ? detail : "reading…"}
-						</Text>
+						{read ? null : (
+							<Text style={styles.status}>reading…</Text>
+						)}
 					</View>
 				);
 			})}
@@ -68,12 +66,12 @@ const styles = StyleSheet.create({
 		fontSize: 17,
 		color: ink.black,
 	},
-	detail: {
+	status: {
 		fontFamily: families.mono,
 		fontSize: 11,
 		letterSpacing: 1.4,
 		textTransform: "uppercase",
-		color: ink.black,
+		color: muted,
 	},
 	waiting: {
 		color: muted,
