@@ -5,16 +5,18 @@ import {
 	type SkTypefaceFontProvider,
 } from "@shopify/react-native-skia";
 import { drawBrand } from "./chrome";
-import { buildSlide } from "./frame";
+import { buildSlide, fit } from "./frame";
 import { durationOf, page, type Slide } from "./slide";
 import { makeText } from "./text";
 import { themeFor } from "./theme";
 import type { Year } from "./year";
 
-export const STORY = { width: 1080, height: 1920 };
+export const STORY = {
+	width: 1080,
+	height: Math.round((1080 * page.h) / page.w),
+};
 
 const FOOT = 38;
-const TRIM = 18;
 
 export function shareImage(
 	slide: Slide,
@@ -23,15 +25,7 @@ export function shareImage(
 	grain: SkPaint | null,
 	size = STORY,
 ): SkImage | null {
-	const scale = Math.min(
-		size.width / page.w,
-		size.height / (page.h - 2 * TRIM),
-	);
-	const frame = {
-		scale,
-		x: (size.width - page.w * scale) / 2,
-		y: (size.height - page.h * scale) / 2,
-	};
+	const frame = fit(size.width, size.height);
 	const surface = Skia.Surface.MakeOffscreen(size.width, size.height);
 
 	if (!surface) {

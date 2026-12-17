@@ -37,7 +37,7 @@ type Props = {
 	onClose: () => void;
 };
 
-const PREVIEW = { width: 216, height: 384 };
+const PREVIEW = { width: 195, height: 422 };
 
 export function ShareSheet({
 	pages,
