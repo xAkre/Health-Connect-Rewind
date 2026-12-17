@@ -7,7 +7,6 @@ import { ChapterRow } from "@/components/ChapterRow";
 import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
-import { Rewinding } from "@/components/Rewinding";
 import { YearBoard } from "@/components/YearBoard";
 import type { Part } from "@/data/raw";
 import { rewindYear } from "@/data/year";
@@ -126,19 +125,6 @@ export default function Gather() {
 					Your {year},{"\n"}
 					<Text style={type.headlineItalic}>in chapters.</Text>
 				</Animated.Text>
-				<Animated.View entering={rise(300)}>
-					<Rewinding
-						year={year}
-						running={!!scan && !ready && !load.error}
-						done={
-							load.error
-								? "Couldn’t read everything"
-								: ready
-									? "Ready to play"
-									: "Looking"
-						}
-					/>
-				</Animated.View>
 				<View style={styles.list}>
 					{chapters.map((chapter, index) => {
 						const presence = scan?.[chapter.id];
@@ -161,6 +147,7 @@ export default function Gather() {
 								dim={presence !== undefined && !found}
 								reading={found && !read && !load.error}
 								ready={read}
+								year={year}
 								delay={
 									presence ? index * 120 : 360 + index * 70
 								}
@@ -226,7 +213,7 @@ const styles = StyleSheet.create({
 		marginTop: 14,
 	},
 	list: {
-		marginTop: 20,
+		marginTop: 28,
 	},
 	slow: {
 		marginTop: 18,

@@ -11,6 +11,7 @@ import Animated, {
 	withSpring,
 	withTiming,
 } from "react-native-reanimated";
+import { useRewindDate } from "@/hooks/useRewindDate";
 import { families } from "@/theme/fonts";
 import { ink, line } from "@/theme/ink";
 import { rise } from "@/theme/motion";
@@ -25,6 +26,7 @@ type Props = {
 	dim?: boolean;
 	reading?: boolean;
 	ready?: boolean;
+	year?: number;
 };
 
 const SWEEP = 0.3;
@@ -38,8 +40,10 @@ export function ChapterRow({
 	dim = false,
 	reading = false,
 	ready = false,
+	year = 0,
 }: Props) {
 	const [width, setWidth] = useState(0);
+	const rewound = useRewindDate(year, reading && year > 0);
 	const dot = useSharedValue(1);
 	const sweep = useSharedValue(0);
 	const fill = useSharedValue(0);
@@ -113,12 +117,18 @@ export function ChapterRow({
 					setWidth(event.nativeEvent.layout.width)
 				}
 			>
-				<Animated.View
-					style={[styles.dot, { backgroundColor: color }, dotStyle]}
-				/>
+				<View style={styles.slot}>
+					<Animated.View
+						style={[
+							styles.dot,
+							{ backgroundColor: color },
+							dotStyle,
+						]}
+					/>
+				</View>
 				<Text style={styles.name}>{name}</Text>
 				<Animated.Text
-					key={detail}
+					key={rewound ? "rewinding" : detail}
 					entering={FadeIn.duration(300)}
 					style={[
 						type.label,
@@ -126,7 +136,7 @@ export function ChapterRow({
 						detailColor && { color: detailColor },
 					]}
 				>
-					{detail}
+					{rewound || detail}
 				</Animated.Text>
 				<View style={styles.track} pointerEvents="none">
 					<Animated.View
@@ -160,11 +170,15 @@ const styles = StyleSheet.create({
 	dim: {
 		opacity: 0.55,
 	},
+	slot: {
+		width: 18,
+		marginRight: 6,
+		alignItems: "center",
+	},
 	dot: {
 		width: 10,
 		height: 10,
 		borderRadius: 5,
-		marginRight: 14,
 	},
 	name: {
 		fontFamily: families.display,
