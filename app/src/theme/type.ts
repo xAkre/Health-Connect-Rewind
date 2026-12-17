@@ -24,6 +24,8 @@ export const type = StyleSheet.create({
 		fontSize: 44,
 		lineHeight: 48,
 		letterSpacing: -0.9,
+		paddingBottom: 12,
+		marginBottom: -12,
 		color: ink.black,
 	},
 	headlineItalic: {
